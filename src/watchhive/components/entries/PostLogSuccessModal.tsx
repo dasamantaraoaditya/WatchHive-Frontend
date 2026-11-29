@@ -156,32 +156,23 @@ export const PostLogSuccessModal: React.FC<PostLogSuccessModalProps> = ({
                         <div className="absolute -top-12 -right-12 w-44 h-44 rounded-full bg-[#FFB700]/20 blur-2xl pointer-events-none" />
                         <div className="absolute -bottom-12 -left-12 w-48 h-48 rounded-full bg-[#FFDA40]/20 blur-2xl pointer-events-none" />
 
-                        {/* 1. Top Section: Elevated Brand Capsule + Watchers Activity */}
-                        <div className="relative z-10 flex flex-col gap-1.5">
-                            <div className="flex items-center justify-between px-3 py-1.5 rounded-full bg-white/95 border border-[#FFB700]/45 shadow-sm backdrop-blur-md">
-                                <div className="flex items-center gap-1.5">
-                                    <div className="w-5 h-5 rounded-md bg-[#FFB700] flex items-center justify-center font-black text-[#262626] text-xs shadow-xs">
-                                        🐝
-                                    </div>
-                                    <span className="text-xs font-black tracking-tight text-[#262626]">
-                                        Watchers<span className="text-[#E59700]">Hive</span>
-                                    </span>
-                                </div>
+                        {/* 1. Top Section: Centered Status Capsule & User Activity (Safely below Instagram top chrome) */}
+                        <div className="relative z-10 flex flex-col items-center gap-1.5 pt-2">
+                            <div className="inline-flex items-center gap-2 px-3 py-1.5 rounded-full bg-white/95 border border-[#FFB700]/45 shadow-sm backdrop-blur-md">
                                 <span className="px-2 py-0.5 rounded-full text-[9px] font-black tracking-wider uppercase bg-[#FFF3D6] text-[#995700] border border-[#E59700]/50">
                                     {isWatching ? '📺 WATCHING' : '🍿 JUST WATCHED'}
                                 </span>
-                            </div>
-
-                            {/* Watchers & User Activity Attribution */}
-                            <div className="flex items-center justify-center gap-1.5 text-center px-1">
-                                <Avatar
-                                    src={user?.profilePictureUrl || null}
-                                    name={user?.displayName || user?.username || 'User'}
-                                    className="w-4 h-4 rounded-full border border-[#FFB700] object-cover"
-                                />
-                                <span className="text-[10px] sm:text-[11px] font-bold text-[#525252] truncate">
-                                    {watchersText}
-                                </span>
+                                <div className="w-1 h-1 rounded-full bg-[#737373]" />
+                                <div className="flex items-center gap-1.5">
+                                    <Avatar
+                                        src={user?.profilePictureUrl || null}
+                                        name={user?.displayName || user?.username || 'User'}
+                                        className="w-3.5 h-3.5 rounded-full border border-[#FFB700] object-cover"
+                                    />
+                                    <span className="text-[10px] font-bold text-[#262626] max-w-[150px] truncate">
+                                        {watchersText}
+                                    </span>
+                                </div>
                             </div>
                         </div>
 
@@ -253,31 +244,47 @@ export const PostLogSuccessModal: React.FC<PostLogSuccessModalProps> = ({
                             )}
                         </div>
 
-                        {/* 4. Bottom Link & QR Card */}
-                        <div className="relative z-10 p-2 sm:p-2.5 rounded-2xl bg-white border border-[#FFB700]/50 shadow-sm flex items-center gap-2.5">
-                            {/* QR Code */}
-                            <div className="w-9 h-9 sm:w-10 sm:h-10 rounded-lg border border-[#FFB700]/40 overflow-hidden bg-white p-0.5 shrink-0 flex items-center justify-center">
-                                <img
-                                    src={`https://api.qrserver.com/v1/create-qr-code/?size=100x100&margin=0&data=${encodeURIComponent(shareUrl)}`}
-                                    alt="QR"
-                                    className="w-full h-full object-contain"
-                                />
-                            </div>
-
-                            {/* Text & Action */}
-                            <div className="flex-1 min-w-0 flex flex-col justify-center">
-                                <div className="flex items-center gap-1">
-                                    <span className="text-[10px] font-black text-[#262626] truncate">
-                                        {isWatching ? 'Join on WatchersHive' : 'View on WatchersHive'}
+                        {/* 4. Bottom Link & QR Card (High-Conversion WatchersHive App Discovery Card) */}
+                        <div className="relative z-10 p-2.5 sm:p-3 rounded-2xl bg-white border border-[#FFB700]/60 shadow-md flex flex-col gap-2">
+                            {/* Prominent WatchersHive Brand Header */}
+                            <div className="flex items-center justify-between pb-1 border-b border-[#FFB700]/20">
+                                <div className="flex items-center gap-1.5">
+                                    <div className="w-5 h-5 rounded-md bg-[#FFB700] flex items-center justify-center font-black text-[#262626] text-xs shadow-xs">
+                                        🐝
+                                    </div>
+                                    <span className="text-xs font-black tracking-tight text-[#262626]">
+                                        Watchers<span className="text-[#E59700]">Hive</span>
                                     </span>
                                 </div>
-                                <div className="mt-0.5 inline-flex items-center gap-1 px-1.5 py-0.5 rounded bg-[#FFB700] text-[#262626] text-[9.5px] font-black self-start">
-                                    <span>watchershive.com</span>
-                                    <span>→</span>
-                                </div>
-                                <span className="text-[8px] font-semibold text-[#737373] truncate mt-0.5">
-                                    Tap Link sticker or scan QR to view on WatchersHive
+                                <span className="px-1.5 py-0.5 rounded text-[8px] font-black tracking-wider uppercase bg-[#FFDA40]/30 text-[#262626] border border-[#FFB700]/40">
+                                    CINEMA TRACKER
                                 </span>
+                            </div>
+
+                            {/* Discovery Row: QR Code + CTA Details */}
+                            <div className="flex items-center gap-2.5">
+                                {/* QR Code */}
+                                <div className="w-10 h-10 rounded-lg border border-[#FFB700]/40 overflow-hidden bg-white p-0.5 shrink-0 flex items-center justify-center shadow-xs">
+                                    <img
+                                        src={`https://api.qrserver.com/v1/create-qr-code/?size=100x100&margin=0&data=${encodeURIComponent(shareUrl)}`}
+                                        alt="QR"
+                                        className="w-full h-full object-contain"
+                                    />
+                                </div>
+
+                                {/* Text & Action */}
+                                <div className="flex-1 min-w-0 flex flex-col justify-center">
+                                    <span className="text-[10.5px] font-black text-[#262626] truncate">
+                                        {isWatching ? 'Join on WatchersHive' : 'View on WatchersHive'}
+                                    </span>
+                                    <div className="mt-0.5 inline-flex items-center gap-1 px-2 py-0.5 rounded bg-[#FFB700] text-[#262626] text-[10px] font-black self-start shadow-xs">
+                                        <span>watchershive.com</span>
+                                        <span>→</span>
+                                    </div>
+                                    <span className="text-[8px] font-semibold text-[#737373] truncate mt-0.5">
+                                        Tap Link sticker or scan QR to get app
+                                    </span>
+                                </div>
                             </div>
                         </div>
                     </div>
