@@ -69,8 +69,14 @@ export const userService = {
             hasMore: response.hasMore || false
         };
     },
-    async getSuggestedUsers(): Promise<User[]> {
-        const response: any = await apiClient.get('/users/suggested');
+    async getSuggestedUsers(options?: { limit?: number; refresh?: boolean; excludeIds?: string[] }): Promise<User[]> {
+        const params: Record<string, string | number> = {};
+        if (options?.limit) params.limit = options.limit;
+        if (options?.refresh) params.refresh = 'true';
+        if (options?.excludeIds && options.excludeIds.length > 0) {
+            params.excludeIds = options.excludeIds.join(',');
+        }
+        const response: any = await apiClient.get('/users/suggested', { params });
         return response.users || [];
     },
 
