@@ -1,4 +1,4 @@
-import React, { useState, useEffect, useCallback } from 'react';
+import React, { useState, useEffect, useCallback, useRef } from 'react';
 import { Link } from 'react-router-dom';
 
 import { feedApi, FeedItem } from '../services/feed.service';
@@ -34,6 +34,7 @@ export const FeedPage: React.FC = () => {
     const [hasMore, setHasMore] = useState(true);
     const [suggestedUsers, setSuggestedUsers] = useState<User[]>([]);
     const [loadingSuggestions, setLoadingSuggestions] = useState(true);
+    const seenSuggestedIdsRef = useRef<Set<string>>(new Set());
     const [trendingItems, setTrendingItems] = useState<any[]>([]);
     const [loadingTrending, setLoadingTrending] = useState(true);
     const [followStats, setFollowStats] = useState<{ followersCount: number; followingCount: number } | null>(null);
@@ -62,23 +63,36 @@ export const FeedPage: React.FC = () => {
         }
     };
 
-    useEffect(() => {
-        const fetchSuggestions = async () => {
-            if (!isOnline) {
-                setLoadingSuggestions(false);
-                return;
+    const fetchSuggestedUsers = useCallback(async (isRefresh = false) => {
+        if (!isOnline) {
+            setLoadingSuggestions(false);
+            return;
+        }
+        if (isRefresh) setLoadingSuggestions(true);
+        try {
+            const excludeIds = isRefresh ? Array.from(seenSuggestedIdsRef.current) : undefined;
+            const users = await userService.getSuggestedUsers({
+                refresh: isRefresh,
+                excludeIds,
+            });
+            setSuggestedUsers(users);
+            const ids = users.map(u => u.id);
+            const hasUnseen = ids.some(id => !seenSuggestedIdsRef.current.has(id));
+            if (!hasUnseen) {
+                seenSuggestedIdsRef.current = new Set(ids);
+            } else {
+                ids.forEach(id => seenSuggestedIdsRef.current.add(id));
             }
-            try {
-                const users = await userService.getSuggestedUsers();
-                setSuggestedUsers(users);
-            } catch (err) {
-                console.error('Failed to load suggested users', err);
-            } finally {
-                setLoadingSuggestions(false);
-            }
-        };
-        fetchSuggestions();
+        } catch (err) {
+            console.error('Failed to load suggested users', err);
+        } finally {
+            setLoadingSuggestions(false);
+        }
     }, [isOnline]);
+
+    useEffect(() => {
+        fetchSuggestedUsers(false);
+    }, [fetchSuggestedUsers]);
 
     useEffect(() => {
         const fetchTrending = async () => {
@@ -272,11 +286,20 @@ export const FeedPage: React.FC = () => {
 
                         {/* Suggestions Section */}
                         <section className="widget-section">
-                            <div className="widget-header">
+                            <div className="widget-header flex items-center justify-between">
                                 <h3>
                                     <span className="material-symbols-outlined text-primary leading-none">group_add</span>
                                     Who to Follow
                                 </h3>
+                                <button
+                                    type="button"
+                                    onClick={() => fetchSuggestedUsers(true)}
+                                    disabled={loadingSuggestions}
+                                    title="Refresh suggestions"
+                                    className="text-xs font-bold text-slate-400 hover:text-[#ffb700] disabled:opacity-50 transition-colors flex items-center gap-1 cursor-pointer"
+                                >
+                                    <span className={`material-symbols-outlined text-sm ${loadingSuggestions ? 'animate-spin' : ''}`}>refresh</span>
+                                </button>
                             </div>
                             <div className="widget-content widget-content--scrollable">
                                 {loadingSuggestions ? (

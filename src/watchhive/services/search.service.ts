@@ -96,9 +96,15 @@ export const searchService = {
     },
 
     // Suggested Cinephiles
-    async getSuggestedUsers(): Promise<User[]> {
+    async getSuggestedUsers(options?: { limit?: number; refresh?: boolean; excludeIds?: string[] }): Promise<User[]> {
         try {
-            const data: any = await apiClient.get('/users/suggested');
+            const params: Record<string, string | number> = {};
+            if (options?.limit) params.limit = options.limit;
+            if (options?.refresh) params.refresh = 'true';
+            if (options?.excludeIds && options.excludeIds.length > 0) {
+                params.excludeIds = options.excludeIds.join(',');
+            }
+            const data: any = await apiClient.get('/users/suggested', { params });
             return data.users || [];
         } catch (error) {
             console.error('Error fetching suggested users:', error);

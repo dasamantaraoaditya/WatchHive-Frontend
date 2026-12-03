@@ -81,6 +81,8 @@ export const SearchUsersPage: React.FC = () => {
     const [followingLoadingMap, setFollowingLoadingMap] = useState<Record<string, boolean>>({});
 
     const suggestedScrollRef = useRef<HTMLDivElement>(null);
+    const seenSuggestedIdsRef = useRef<Set<string>>(new Set());
+    const isRefreshingSuggestedRef = useRef<boolean>(false);
     const [canScrollSuggestedLeft, setCanScrollSuggestedLeft] = useState(false);
     const [canScrollSuggestedRight, setCanScrollSuggestedRight] = useState(true);
 
@@ -141,14 +143,33 @@ export const SearchUsersPage: React.FC = () => {
         setRecentSearches(searchService.getRecentSearches());
     }, []);
 
-    const loadSuggestedUsers = useCallback(async () => {
+    const loadSuggestedUsers = useCallback(async (isRefresh = false) => {
+        if (isRefresh && isRefreshingSuggestedRef.current) return;
+        if (isRefresh) isRefreshingSuggestedRef.current = true;
         setIsSuggestedLoading(true);
         try {
-            const users = await searchService.getSuggestedUsers();
+            const excludeIds = isRefresh ? Array.from(seenSuggestedIdsRef.current) : undefined;
+            const users = await searchService.getSuggestedUsers({
+                refresh: isRefresh,
+                excludeIds,
+            });
             setSuggestedUsers(users);
+
+            const ids = users.map((u) => u.id);
+            const hasUnseen = ids.some((id) => !seenSuggestedIdsRef.current.has(id));
+            if (!hasUnseen) {
+                seenSuggestedIdsRef.current = new Set(ids);
+            } else {
+                ids.forEach((id) => seenSuggestedIdsRef.current.add(id));
+            }
+
+            if (isRefresh && suggestedScrollRef.current) {
+                suggestedScrollRef.current.scrollTo({ left: 0, behavior: 'smooth' });
+            }
         } catch (err) {
             console.error('Error loading suggested cinephiles:', err);
         } finally {
+            isRefreshingSuggestedRef.current = false;
             setIsSuggestedLoading(false);
         }
     }, []);
@@ -877,10 +898,11 @@ export const SearchUsersPage: React.FC = () => {
                                 {suggestedUsers.length > 0 && (
                                     <button
                                         type="button"
-                                        onClick={loadSuggestedUsers}
-                                        className="text-xs font-bold text-slate-400 hover:text-[#ffb700] transition-colors flex items-center gap-1"
+                                        onClick={() => loadSuggestedUsers(true)}
+                                        disabled={isSuggestedLoading}
+                                        className="text-xs font-bold text-slate-500 hover:text-[#ffb700] disabled:opacity-50 transition-colors flex items-center gap-1 cursor-pointer"
                                     >
-                                        <span className="material-symbols-outlined text-sm">refresh</span>
+                                        <span className={`material-symbols-outlined text-sm ${isSuggestedLoading ? 'animate-spin' : ''}`}>refresh</span>
                                         Refresh
                                     </button>
                                 )}
