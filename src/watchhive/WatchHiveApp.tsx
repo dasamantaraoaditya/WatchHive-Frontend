@@ -9,7 +9,7 @@ import { WatchPreferencesModal } from './components/onboarding/WatchPreferencesM
 import { EntryForm } from './components/entries/EntryForm';
 import { useWatchlist, WatchlistProvider } from './contexts/WatchlistContext';
 import { NotificationProvider } from './contexts/NotificationContext';
-import { LoginPage, SignupPage, ProfilePage, FeedPage, EntriesPage, LandingPage, SearchUsersPage, UserProfilePage, MindLensPage, NotificationsPage, PrivacyPolicyPage, TermsOfServicePage, CinematicStacksPage, ForgotPasswordPage, ResetPasswordPage, MovieDetailsPage, WatchHistoryComparePage, SupportPage, VerifyEmailPage } from './pages';
+import { LoginPage, SignupPage, ProfilePage, FeedPage, EntriesPage, LandingPage, SearchUsersPage, UserProfilePage, MindLensPage, NotificationsPage, PrivacyPolicyPage, TermsOfServicePage, CinematicStacksPage, SharedRankingPage, ForgotPasswordPage, ResetPasswordPage, MovieDetailsPage, WatchHistoryComparePage, SupportPage, VerifyEmailPage, YearReviewPage } from './pages';
 import { ScrollToTop } from './components/common';
 import { CookieConsentBanner } from './components/common/CookieConsentBanner';
 import './index.css';
@@ -205,6 +205,10 @@ const AppRoutes: React.FC = () => {
                         </ProtectedRoute>
                     }
                 />
+                <Route
+                    path="/watch-hive/rankings/:stackId"
+                    element={<SharedRankingPage />}
+                />
                 {/* Backward compat redirect */}
                 <Route path="/watch-hive/stacks" element={<Navigate to="/watch-hive/rankings" replace />} />
 
@@ -252,6 +256,18 @@ const AppRoutes: React.FC = () => {
                     path="/watch-hive/support"
                     element={<SupportPage />}
                 />
+                <Route
+                    path="/watch-hive/year-review"
+                    element={
+                        <ProtectedRoute>
+                            <YearReviewPage />
+                        </ProtectedRoute>
+                    }
+                />
+                <Route
+                    path="/watch-hive/year-review/:year/:username"
+                    element={<YearReviewPage />}
+                />
 
                 {/* Clean Root / Deep Link Redirect Aliases */}
                 <Route path="/signup" element={<LegacyUrlRedirect />} />
@@ -262,8 +278,11 @@ const AppRoutes: React.FC = () => {
                 <Route path="/support" element={<LegacyUrlRedirect />} />
                 <Route path="/feed" element={<LegacyUrlRedirect />} />
                 <Route path="/rankings" element={<LegacyUrlRedirect />} />
+                <Route path="/rankings/:stackId" element={<LegacyUrlRedirect />} />
                 <Route path="/details/:mediaType/:tmdbId" element={<LegacyUrlRedirect />} />
                 <Route path="/profile/:id" element={<LegacyUrlRedirect />} />
+                <Route path="/year-review" element={<LegacyUrlRedirect />} />
+                <Route path="/year-review/:year/:username" element={<LegacyUrlRedirect />} />
 
                 {/* WatchersHive / WatcherHive path aliases */}
                 <Route path="/watchers-hive" element={<Navigate to="/watch-hive/feed" replace />} />

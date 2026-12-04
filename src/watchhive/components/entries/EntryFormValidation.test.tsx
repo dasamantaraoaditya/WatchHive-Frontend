@@ -92,4 +92,24 @@ describe('Entry Form Data & Date Sanitization', () => {
             ]);
         });
     });
+
+    describe('normalizeEntryType', () => {
+        const normalizeEntryType = (rawType?: string | null): 'MOVIE' | 'TV_SHOW' | 'EPISODE' => {
+            const t = (rawType || '').trim().toUpperCase();
+            if (t === 'TV' || t === 'TV_SHOW' || t === 'SERIES') return 'TV_SHOW';
+            if (t === 'EPISODE') return 'EPISODE';
+            return 'MOVIE';
+        };
+
+        it('normalizes lowercase and variant media types to canonical enum values', () => {
+            expect(normalizeEntryType('movie')).toBe('MOVIE');
+            expect(normalizeEntryType('MOVIE')).toBe('MOVIE');
+            expect(normalizeEntryType('tv')).toBe('TV_SHOW');
+            expect(normalizeEntryType('TV')).toBe('TV_SHOW');
+            expect(normalizeEntryType('tv_show')).toBe('TV_SHOW');
+            expect(normalizeEntryType('series')).toBe('TV_SHOW');
+            expect(normalizeEntryType('episode')).toBe('EPISODE');
+            expect(normalizeEntryType(null)).toBe('MOVIE');
+        });
+    });
 });

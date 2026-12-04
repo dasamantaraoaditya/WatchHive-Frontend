@@ -40,6 +40,7 @@ export interface Entry {
     watchLocation: string | null;
     watchBuddies?: WatchBuddy[];
     postToFeed?: boolean;
+    loggedAt?: string;
     createdAt: string;
     updatedAt: string;
     user: {
@@ -108,7 +109,7 @@ export interface GetEntriesParams {
     search?: string;
     limit?: number; // Default should be 10
     offset?: number;
-    sortBy?: 'watchedAt' | 'createdAt' | 'rating' | 'title';
+    sortBy?: 'loggedAt' | 'watchedAt' | 'createdAt' | 'rating' | 'title';
     order?: 'asc' | 'desc';
 }
 

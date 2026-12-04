@@ -22,6 +22,11 @@
     border-color: rgba(255, 183, 0, 0.4);
 }
 
+.feed-card--news {
+    border: 1.5px solid rgba(255, 183, 0, 0.55);
+    background: linear-gradient(155deg, rgba(255, 249, 240, 0.92) 0%, rgba(255, 255, 255, 0.85) 100%);
+}
+
 /* ── Header ── */
 .feed-card-header {
     display: flex;

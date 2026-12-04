@@ -1,7 +1,7 @@
 import React, { useState, useEffect, useCallback, useRef } from 'react';
 import { Link } from 'react-router-dom';
 
-import { feedApi, FeedItem } from '../services/feed.service';
+import { feedApi, FeedItem, getDismissedEditorialIds, dismissEditorialId } from '../services/feed.service';
 import { userService } from '../services/userService';
 import { User } from '../types';
 import { FeedCard } from '../components/feed/FeedCard';
@@ -25,13 +25,18 @@ export const FeedPage: React.FC = () => {
         setPageIcon('diversity_3');
     }, [setPageTitle, setPageIcon]);
 
-    // State
-    const [items, setItems] = useState<FeedItem[]>([]);
-    const [nextPage, setNextPage] = useState<number | null>(1);
+    // State (optimistically hydrated from SWR cache if warm)
+    const initialCachedFeed = useRef(feedApi.getCachedFeed());
+    const [items, setItems] = useState<FeedItem[]>(() => {
+        const cached = initialCachedFeed.current?.items || [];
+        const dismissed = getDismissedEditorialIds();
+        return cached.filter(it => !dismissed.has(it.id));
+    });
+    const [nextPage, setNextPage] = useState<number | null>(() => initialCachedFeed.current?.nextPage ?? 1);
     const [loading, setLoading] = useState(false);
-    const [initialLoading, setInitialLoading] = useState(true);
+    const [initialLoading, setInitialLoading] = useState(() => !(initialCachedFeed.current?.items?.length));
     const [error, setError] = useState<string | null>(null);
-    const [hasMore, setHasMore] = useState(true);
+    const [hasMore, setHasMore] = useState(() => initialCachedFeed.current?.hasMore ?? true);
     const [suggestedUsers, setSuggestedUsers] = useState<User[]>([]);
     const [loadingSuggestions, setLoadingSuggestions] = useState(true);
     const seenSuggestedIdsRef = useRef<Set<string>>(new Set());
@@ -124,14 +129,20 @@ export const FeedPage: React.FC = () => {
         }
     };
 
+    const hasItemsRef = useRef(false);
+    hasItemsRef.current = items.length > 0;
+
+    const handleDismissItem = useCallback((itemId: string) => {
+        dismissEditorialId(itemId);
+        setItems(prev => prev.filter(it => it.id !== itemId));
+    }, []);
+
     const fetchFeed = useCallback(async (pageNum: number) => {
         if (!pageNum) return;
 
-        // If first page, clear items immediately only if retrying or refresh
-        // But better to show loading state above existing items or replace?
-        // Typically pagination appends. First load replaces.
+        const isSilentFirstPageRefresh = pageNum === 1 && hasItemsRef.current;
         if (pageNum === 1) {
-            setLoading(true);
+            if (!isSilentFirstPageRefresh) setLoading(true);
             setError(null);
         } else {
             setLoading(true);
@@ -139,14 +150,16 @@ export const FeedPage: React.FC = () => {
 
         try {
             const res = await feedApi.getFeed(pageNum);
+            const activeDismissed = getDismissedEditorialIds();
+            const visibleItems = res.items.filter(it => !activeDismissed.has(it.id));
 
             if (pageNum === 1) {
-                setItems(res.items);
+                setItems(visibleItems);
                 setInitialLoading(false);
             } else {
                 setItems(prev => {
                     // Deduplicate
-                    const newItems = res.items.filter(newItem =>
+                    const newItems = visibleItems.filter(newItem =>
                         !prev.some(existing => existing.id === newItem.id)
                     );
                     return [...prev, ...newItems];
@@ -157,7 +170,9 @@ export const FeedPage: React.FC = () => {
             setNextPage(res.nextPage);
         } catch (err: any) {
             console.error('Failed to load feed', err);
-            setError('Unable to load your feed at the moment.');
+            if (!isSilentFirstPageRefresh) {
+                setError('Unable to load your feed at the moment.');
+            }
             setInitialLoading(false);
         } finally {
             setLoading(false);
@@ -175,14 +190,19 @@ export const FeedPage: React.FC = () => {
         if (isOnline) {
             fetchFeed(1);
         }
-    }, [fetchFeed, isOnline]);
+    }, [isOnline]); // eslint-disable-line react-hooks/exhaustive-deps
 
     useEffect(() => {
-        const handleEntryCreated = () => {
+        const handleFeedInvalidation = () => {
+            feedApi.invalidateFeedCache();
             fetchFeed(1);
         };
-        window.addEventListener('watchhive:entry-created', handleEntryCreated);
-        return () => window.removeEventListener('watchhive:entry-created', handleEntryCreated);
+        window.addEventListener('watchhive:entry-created', handleFeedInvalidation);
+        window.addEventListener('watchhive:preferences-updated', handleFeedInvalidation);
+        return () => {
+            window.removeEventListener('watchhive:entry-created', handleFeedInvalidation);
+            window.removeEventListener('watchhive:preferences-updated', handleFeedInvalidation);
+        };
     }, [fetchFeed]);
 
     // Handle offline
@@ -229,7 +249,11 @@ export const FeedPage: React.FC = () => {
                         {/* Feed Items */}
                         {items.length > 0 ? (
                             items.map((item) => (
-                                <FeedCard key={`${item.type}-${item.id}`} item={item} />
+                                <FeedCard
+                                    key={`${item.type}-${item.id}`}
+                                    item={item}
+                                    onDismiss={item.type !== 'ENTRY' ? handleDismissItem : undefined}
+                                />
                             ))
                         ) : !loading && !initialLoading && !error ? (
                             <EmptyState

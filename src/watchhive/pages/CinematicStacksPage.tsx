@@ -1,14 +1,15 @@
 import React, { useState, useEffect, useCallback, useRef } from 'react';
 import { createPortal } from 'react-dom';
-import { useNavigate } from 'react-router-dom';
+import { useNavigate, useSearchParams } from 'react-router-dom';
 import { AnimatePresence, motion } from 'framer-motion';
 import { listsApi, List, ListItem } from '../services/lists.service';
 import { RankedItem } from '../components/stacks/RankedItem';
 import { RankedItemSkeleton } from '../components/stacks/RankedItemSkeleton';
 import { SearchItemSkeleton } from '../components/stacks/SearchItemSkeleton';
 import { StackCardSkeleton } from '../components/stacks/StackCardSkeleton';
+import { ShareRankingModal } from '../components/stacks/ShareRankingModal';
 import { BeeLoader, ErrorState, Modal } from '../components/common';
-import { useUI, useCustomAlert } from '../contexts';
+import { useAuth, useUI, useCustomAlert } from '../contexts';
 import apiClient from '../services/api';
 import { PageLayout } from '../components/layout';
 import '../components/stacks/Stacks.css';
@@ -25,6 +26,9 @@ interface TmdbResult {
 
 export const CinematicStacksPage: React.FC = () => {
     const navigate = useNavigate();
+    const [searchParams] = useSearchParams();
+    const initialStackId = searchParams.get('stackId');
+    const { user } = useAuth();
     const { setPageTitle, setPageIcon } = useUI();
     const { alert, confirm } = useCustomAlert();
 
@@ -47,7 +51,10 @@ export const CinematicStacksPage: React.FC = () => {
 
     const [isEditModalOpen, setIsEditModalOpen] = useState(false);
     const [editStackName, setEditStackName] = useState('');
+    const [editIsPublic, setEditIsPublic] = useState(true);
     const [isUpdating, setIsUpdating] = useState(false);
+
+    const [isShareModalOpen, setIsShareModalOpen] = useState(false);
 
     // Search Overlay
     const [isSearchOpen, setIsSearchOpen] = useState(false);
@@ -100,7 +107,8 @@ export const CinematicStacksPage: React.FC = () => {
             setLists(enrichedStacks);
             
             if (enrichedStacks.length > 0 && !currentList) {
-                loadRankedList(enrichedStacks[0].id);
+                const target = (initialStackId && enrichedStacks.find(s => s.id === initialStackId)) || enrichedStacks[0];
+                loadRankedList(target.id);
             } else if (enrichedStacks.length === 0) {
                 setIsLoading(false);
             }
@@ -109,7 +117,7 @@ export const CinematicStacksPage: React.FC = () => {
             setError('Failed to load your rankings');
             setIsLoading(false);
         }
-    }, [currentList]);
+    }, [currentList, initialStackId]);
 
     const loadRankedList = async (listId: string) => {
         setIsLoading(true);
@@ -260,8 +268,8 @@ export const CinematicStacksPage: React.FC = () => {
         if (!editStackName.trim()) return;
         setIsUpdating(true);
         try {
-            const updated = await listsApi.updateList(currentList.id, { name: editStackName });
-            setLists(prev => prev.map(l => l.id === currentList.id ? updated : l));
+            const updated = await listsApi.updateList(currentList.id, { name: editStackName, isPublic: editIsPublic });
+            setLists(prev => prev.map(l => l.id === currentList.id ? { ...updated, items: l.items, itemCount: l.itemCount } : l));
             setCurrentList(updated);
             setIsEditModalOpen(false);
         } catch (err) {
@@ -465,20 +473,32 @@ export const CinematicStacksPage: React.FC = () => {
                                     {currentList.name}
                                 </h2>
                             </div>
-                            <div className="flex items-center gap-1 sm:gap-2 flex-shrink-0">
+                            <div className="flex items-center gap-1.5 sm:gap-2 flex-shrink-0">
                                 <button
+                                    type="button"
+                                    onClick={() => setIsShareModalOpen(true)}
+                                    className="h-10 px-3 sm:px-4 rounded-2xl flex items-center justify-center gap-1.5 bg-[#FFB700] hover:bg-[#E59700] text-[#262626] font-black text-xs shadow-sm active:scale-95 transition-all cursor-pointer"
+                                    title="Share stack leaderboard or collage to Instagram Stories"
+                                >
+                                    <span className="material-symbols-outlined text-[18px]">share</span>
+                                    <span className="hidden sm:inline">Share</span>
+                                </button>
+                                <button
+                                    type="button"
                                     onClick={() => {
                                         setEditStackName(currentList.name);
+                                        setEditIsPublic(currentList.isPublic !== false);
                                         setIsEditModalOpen(true);
                                     }}
-                                    className="w-10 h-10 rounded-2xl flex items-center justify-center bg-white border border-[#2D2926]/10 text-[#2D2926]/60 hover:text-[#ffb700] hover:border-[#ffb700]/30 shadow-sm active:scale-95 transition-all"
-                                    title="Edit stack name"
+                                    className="w-10 h-10 rounded-2xl flex items-center justify-center bg-white border border-[#2D2926]/10 text-[#2D2926]/60 hover:text-[#ffb700] hover:border-[#ffb700]/30 shadow-sm active:scale-95 transition-all cursor-pointer"
+                                    title="Edit stack"
                                 >
                                     <span className="material-symbols-outlined text-[18px]">edit</span>
                                 </button>
                                 <button
+                                    type="button"
                                     onClick={handleDeleteStack}
-                                    className="w-10 h-10 rounded-2xl flex items-center justify-center bg-white border border-red-100 text-[#2D2926]/20 hover:text-red-500 hover:bg-red-50/50 hover:border-red-200 shadow-sm active:scale-95 transition-all"
+                                    className="w-10 h-10 rounded-2xl flex items-center justify-center bg-white border border-red-100 text-[#2D2926]/20 hover:text-red-500 hover:bg-red-50/50 hover:border-red-200 shadow-sm active:scale-95 transition-all cursor-pointer"
                                     title="Delete stack"
                                 >
                                     <span className="material-symbols-outlined text-[18px]">delete</span>
@@ -651,6 +671,18 @@ export const CinematicStacksPage: React.FC = () => {
                                 onKeyDown={(e) => e.key === 'Enter' && handleEditStack()}
                             />
                         </div>
+                        <label className="flex items-center justify-between px-3 py-2 rounded-2xl bg-slate-50 border border-black/5 cursor-pointer">
+                            <div>
+                                <span className="text-sm font-black text-[#2D2926] block">Public Visibility</span>
+                                <span className="text-[11px] font-semibold text-slate-400">Allow friends & shared links to view this stack</span>
+                            </div>
+                            <input
+                                type="checkbox"
+                                checked={editIsPublic}
+                                onChange={(e) => setEditIsPublic(e.target.checked)}
+                                className="w-5 h-5 accent-[#ffb700] rounded cursor-pointer"
+                            />
+                        </label>
                         <button
                             onClick={handleEditStack}
                             disabled={!editStackName.trim() || isUpdating}
@@ -660,6 +692,21 @@ export const CinematicStacksPage: React.FC = () => {
                         </button>
                     </div>
                 </Modal>
+
+                {currentList && (
+                    <ShareRankingModal
+                        isOpen={isShareModalOpen}
+                        onClose={() => setIsShareModalOpen(false)}
+                        stack={currentList}
+                        items={items}
+                        owner={user ? {
+                            id: user.id,
+                            username: user.username,
+                            displayName: user.displayName,
+                            profilePictureUrl: user.profilePictureUrl,
+                        } : { id: currentList.userId }}
+                    />
+                )}
 
             </div>
         </PageLayout>

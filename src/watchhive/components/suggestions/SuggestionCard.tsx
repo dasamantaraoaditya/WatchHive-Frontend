@@ -364,7 +364,7 @@ export const SuggestionCard: React.FC<SuggestionCardProps> = ({ group, onStatusC
                         prefillData={{
                             tmdbId: group.tmdbId,
                             title: details?.title || details?.name || preloadedDetails?.title || 'Untitled',
-                            type: group.mediaType === 'tv' ? 'TV_SHOW' : 'MOVIE',
+                            type: group.mediaType?.toLowerCase().includes('tv') ? 'TV_SHOW' : 'MOVIE',
                             posterPath: details?.poster_path || preloadedDetails?.poster_path || null,
                             overview: details?.overview || preloadedDetails?.overview || null,
                             suggestedByUserId: uniqueSuggestors[0]?.id || null,

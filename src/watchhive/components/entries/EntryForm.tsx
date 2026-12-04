@@ -4,7 +4,7 @@ import { entriesApi, CreateEntryData, Entry, SuggestedUser, WatchBuddy } from '.
 import apiClient from '../../services/api.js';
 import { HiveDatePicker } from '../common/HiveDatePicker';
 import { Avatar } from '../common/Avatar';
-import { BeeLoader, ModalBeeOverlay, WHRatingPicker } from '../common';
+import { BeeLoader, ModalBeeOverlay, WHRatingPicker, DropdownHeader } from '../common';
 import { useAuth } from '../../contexts/AuthContext';
 import { userService } from '../../services/userService';
 import { suggestionsApi } from '../../services/suggestions.service';
@@ -204,6 +204,14 @@ const LOCATION_PRESETS: LocationPreset[] = [
 
 
 
+/* ── Entry Type Normalizer ── */
+export const normalizeEntryType = (rawType?: string | null): 'MOVIE' | 'TV_SHOW' | 'EPISODE' => {
+    const t = (rawType || '').trim().toUpperCase();
+    if (t === 'TV' || t === 'TV_SHOW' || t === 'SERIES') return 'TV_SHOW';
+    if (t === 'EPISODE') return 'EPISODE';
+    return 'MOVIE';
+};
+
 /* ── Timezone-Aware Local ISO Formatter ── */
 const toLocalISOString = (dateInput?: Date | string | number | null) => {
     if (!dateInput) return '';
@@ -248,7 +256,7 @@ export const EntryForm: React.FC<EntryFormProps> = ({ entry, prefillData, onSucc
     const [formData, setFormData] = useState<CreateEntryData>({
         tmdbId: entry?.tmdbId ? Number(entry.tmdbId) : (prefillData?.tmdbId ? Number(prefillData.tmdbId) : 0),
         title: entry?.title || prefillData?.title || '',
-        type: entry?.type || prefillData?.type || 'MOVIE',
+        type: normalizeEntryType(entry?.type || prefillData?.type),
         watchedAt: isCompletingActiveWatch
             ? toLocalISOString(new Date())
             : entry
@@ -396,7 +404,7 @@ export const EntryForm: React.FC<EntryFormProps> = ({ entry, prefillData, onSucc
             ...prev,
             tmdbId: target.tmdbId ? Number(target.tmdbId) : prev.tmdbId,
             title: target.title || prev.title,
-            type: target.type || prev.type,
+            type: target.type ? normalizeEntryType(target.type) : prev.type,
             rating: target.rating != null ? Number(target.rating) : prev.rating,
             review: target.review ?? prev.review,
             tags: target.tags ?? prev.tags,
@@ -661,16 +669,24 @@ export const EntryForm: React.FC<EntryFormProps> = ({ entry, prefillData, onSucc
             let savedEntry: Entry;
             const payload: any = { ...formData };
             const now = new Date();
+            payload.type = normalizeEntryType(formData.type);
             payload.isWatching = Boolean(formData.isWatching);
 
             if (payload.isWatching) {
                 if (hasStartedDate && startedAtStr) {
                     const sd = new Date(startedAtStr);
-                    const safeStarted = !isNaN(sd.getTime()) && sd.getTime() > now.getTime() ? now : sd;
-                    payload.startedAt = safeStarted.toISOString();
-                    payload.watchedAt = payload.startedAt;
-                    payload.unspecifiedDate = false;
-                    payload.unspecifiedStartDate = false;
+                    if (!isNaN(sd.getTime())) {
+                        const safeStarted = sd.getTime() > now.getTime() ? now : sd;
+                        payload.startedAt = safeStarted.toISOString();
+                        payload.watchedAt = payload.startedAt;
+                        payload.unspecifiedDate = false;
+                        payload.unspecifiedStartDate = false;
+                    } else {
+                        payload.startedAt = now.toISOString();
+                        payload.watchedAt = payload.startedAt;
+                        payload.unspecifiedDate = false;
+                        payload.unspecifiedStartDate = false;
+                    }
                 } else {
                     payload.startedAt = null;
                     payload.unspecifiedStartDate = true;
@@ -681,7 +697,9 @@ export const EntryForm: React.FC<EntryFormProps> = ({ entry, prefillData, onSucc
                 // Completed watch
                 if (hasWatchDate && payload.watchedAt) {
                     const d = new Date(payload.watchedAt);
-                    const safeDate = !isNaN(d.getTime()) && d.getTime() > now.getTime() ? now : d;
+                    const safeDate = isNaN(d.getTime())
+                        ? now
+                        : (d.getTime() > now.getTime() ? now : d);
                     payload.completedAt = safeDate.toISOString();
                     payload.watchedAt = payload.completedAt;
                     payload.unspecifiedDate = false;
@@ -988,16 +1006,35 @@ export const EntryForm: React.FC<EntryFormProps> = ({ entry, prefillData, onSucc
                                                 placeholder="Search movies or TV shows…"
                                                 autoComplete="off"
                                             />
-                                            {isSearching && (
+                                            {isSearching ? (
                                                 <div className="absolute right-3.5">
                                                     <BeeLoader size="mini" message="" />
                                                 </div>
-                                            )}
+                                            ) : searchQuery ? (
+                                                <button
+                                                    type="button"
+                                                    onClick={() => {
+                                                        setSearchQuery('');
+                                                        setSearchResults([]);
+                                                        setShowResults(false);
+                                                    }}
+                                                    className="absolute right-3 w-5 h-5 flex items-center justify-center rounded-full text-slate-400 hover:text-[#2D2926] hover:bg-slate-200/50 text-xs transition-colors cursor-pointer"
+                                                    title="Clear search"
+                                                    aria-label="Clear search"
+                                                >
+                                                    ✕
+                                                </button>
+                                            ) : null}
                                         </div>
 
                                         {/* Dropdown Results */}
                                         {showResults && (
                                             <div className="absolute top-full mt-1.5 left-0 right-0 max-h-72 overflow-y-auto bg-white border border-[#ffb700]/15 rounded-2xl shadow-[0_10px_35px_-10px_rgba(255,183,0,0.12)] z-50 p-1.5 flex flex-col gap-1">
+                                                <DropdownHeader
+                                                    label="Search Results"
+                                                    onClose={() => setShowResults(false)}
+                                                    borderClass="border-[#ffb700]/10"
+                                                />
                                                 {searchResults.map((r) => (
                                                     <button
                                                         key={r.id}
@@ -1745,28 +1782,47 @@ export const EntryForm: React.FC<EntryFormProps> = ({ entry, prefillData, onSucc
                                                 setShowBuddyPicker(true);
                                                 fetchBuddySuggestions(e.target.value);
                                             }}
-                                            className="w-full pl-9 pr-4 py-2.5 bg-white/80 border border-[#ffb700]/20 outline-none focus:border-[#ffb700] focus:bg-white rounded-xl text-xs text-[#2D2926] transition-all"
+                                            className="w-full pl-9 pr-9 py-2.5 bg-white/80 border border-[#ffb700]/20 outline-none focus:border-[#ffb700] focus:bg-white rounded-xl text-xs text-[#2D2926] transition-all"
                                             placeholder={formData.isWatching ? "Search friends to tag who you're watching with..." : "Search friends to tag who you watched with..."}
                                         />
+                                        {buddySearchQuery ? (
+                                            <button
+                                                type="button"
+                                                onClick={() => {
+                                                    setBuddySearchQuery('');
+                                                    fetchBuddySuggestions('');
+                                                }}
+                                                className="absolute right-2.5 w-5 h-5 flex items-center justify-center rounded-full text-slate-400 hover:text-slate-600 hover:bg-slate-200/50 text-xs transition-colors cursor-pointer"
+                                                title="Clear search"
+                                                aria-label="Clear search"
+                                            >
+                                                ✕
+                                            </button>
+                                        ) : (
+                                            <button
+                                                type="button"
+                                                onClick={() => {
+                                                    const next = !showBuddyPicker;
+                                                    setShowBuddyPicker(next);
+                                                    if (next && buddyResults.length === 0) fetchBuddySuggestions('');
+                                                }}
+                                                className="absolute right-2.5 text-slate-400 hover:text-slate-600 p-0.5 flex items-center justify-center cursor-pointer transition-colors"
+                                                title={showBuddyPicker ? "Close list" : "Open list"}
+                                                aria-label={showBuddyPicker ? "Close list" : "Open list"}
+                                            >
+                                                <span className={`material-symbols-outlined text-base transition-transform duration-200 ${showBuddyPicker ? 'rotate-180' : ''}`}>
+                                                    expand_more
+                                                </span>
+                                            </button>
+                                        )}
                                     </div>
 
                                     {showBuddyPicker && (
                                         <div className="absolute left-0 right-0 top-full mt-1 bg-white border border-[#ffb700]/30 rounded-2xl shadow-xl z-50 max-h-56 overflow-y-auto p-1.5 flex flex-col gap-1 animate-fade-in">
-                                            {/* Header with Close Button */}
-                                            <div className="flex items-center justify-between px-2.5 py-1 border-b border-slate-100 mb-0.5">
-                                                <span className="text-[10px] font-black uppercase tracking-wider text-slate-400">
-                                                    Tag Friends
-                                                </span>
-                                                <button
-                                                    type="button"
-                                                    onClick={() => setShowBuddyPicker(false)}
-                                                    className="w-5 h-5 flex items-center justify-center rounded-full hover:bg-slate-100 text-slate-400 hover:text-[#2D2926] transition-colors text-xs cursor-pointer font-bold"
-                                                    title="Close list"
-                                                    aria-label="Close list"
-                                                >
-                                                    ✕
-                                                </button>
-                                            </div>
+                                            <DropdownHeader
+                                                label="Tag Friends"
+                                                onClose={() => setShowBuddyPicker(false)}
+                                            />
 
                                             {isSearchingBuddies ? (
                                                 <div className="p-3 text-center text-xs text-slate-400 font-bold">Searching friends...</div>
@@ -1874,28 +1930,47 @@ export const EntryForm: React.FC<EntryFormProps> = ({ entry, prefillData, onSucc
                                                         setShowSuggestorPicker(true);
                                                         fetchConnections(e.target.value);
                                                     }}
-                                                    className="w-full pl-9 pr-3 py-2.5 bg-white/80 border border-[#ffb700]/20 outline-none focus:border-[#ffb700] focus:bg-white rounded-xl text-xs text-[#2D2926] transition-all"
+                                                    className="w-full pl-9 pr-9 py-2.5 bg-white/80 border border-[#ffb700]/20 outline-none focus:border-[#ffb700] focus:bg-white rounded-xl text-xs text-[#2D2926] transition-all"
                                                     placeholder="Search follower..."
                                                 />
+                                                {suggestorSearchQuery ? (
+                                                    <button
+                                                        type="button"
+                                                        onClick={() => {
+                                                            setSuggestorSearchQuery('');
+                                                            fetchConnections('');
+                                                        }}
+                                                        className="absolute right-2.5 w-5 h-5 flex items-center justify-center rounded-full text-slate-400 hover:text-slate-600 hover:bg-slate-200/50 text-xs transition-colors cursor-pointer"
+                                                        title="Clear search"
+                                                        aria-label="Clear search"
+                                                    >
+                                                        ✕
+                                                    </button>
+                                                ) : (
+                                                    <button
+                                                        type="button"
+                                                        onClick={() => {
+                                                            const next = !showSuggestorPicker;
+                                                            setShowSuggestorPicker(next);
+                                                            if (next && suggestorResults.length === 0) fetchConnections('');
+                                                        }}
+                                                        className="absolute right-2.5 text-slate-400 hover:text-slate-600 p-0.5 flex items-center justify-center cursor-pointer transition-colors"
+                                                        title={showSuggestorPicker ? "Close list" : "Open list"}
+                                                        aria-label={showSuggestorPicker ? "Close list" : "Open list"}
+                                                    >
+                                                        <span className={`material-symbols-outlined text-base transition-transform duration-200 ${showSuggestorPicker ? 'rotate-180' : ''}`}>
+                                                            expand_more
+                                                        </span>
+                                                    </button>
+                                                )}
                                             </div>
 
                                             {showSuggestorPicker && (
                                                 <div className="absolute left-0 right-0 top-full mt-1 bg-white border border-[#ffb700]/30 rounded-2xl shadow-xl z-50 max-h-56 overflow-y-auto p-1.5 flex flex-col gap-1 animate-fade-in">
-                                                    {/* Header with Close Button */}
-                                                    <div className="flex items-center justify-between px-2.5 py-1 border-b border-slate-100 mb-0.5">
-                                                        <span className="text-[10px] font-black uppercase tracking-wider text-slate-400">
-                                                            Followers
-                                                        </span>
-                                                        <button
-                                                            type="button"
-                                                            onClick={() => setShowSuggestorPicker(false)}
-                                                            className="w-5 h-5 flex items-center justify-center rounded-full hover:bg-slate-100 text-slate-400 hover:text-[#2D2926] transition-colors text-xs cursor-pointer font-bold"
-                                                            title="Close list"
-                                                            aria-label="Close list"
-                                                        >
-                                                            ✕
-                                                        </button>
-                                                    </div>
+                                                    <DropdownHeader
+                                                        label="Suggested by"
+                                                        onClose={() => setShowSuggestorPicker(false)}
+                                                    />
 
                                                     {isSearchingSuggestors ? (
                                                         <div className="p-3 text-center text-xs text-slate-400 font-bold">Loading followers...</div>

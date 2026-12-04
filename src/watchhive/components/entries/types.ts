@@ -14,13 +14,33 @@ export interface TmdbDetails {
     watch_providers?: any;
 }
 
-export const formatDate = (dateString?: string | null) => {
-    if (!dateString) return 'Watched';
+export const formatDate = (dateString?: string | null, fallback = 'Date not set') => {
+    if (!dateString) return fallback;
     const date = new Date(dateString);
-    if (isNaN(date.getTime())) return 'Watched';
+    if (isNaN(date.getTime())) return fallback;
     return date.toLocaleDateString('en-US', {
         month: 'short',
         day: 'numeric',
         year: 'numeric',
     });
+};
+
+export const formatDateTime = (dateString?: string | null, fallback = '') => {
+    if (!dateString) return fallback;
+    const date = new Date(dateString);
+    if (isNaN(date.getTime())) return fallback;
+    const datePart = date.toLocaleDateString('en-US', {
+        month: 'short',
+        day: 'numeric',
+        year: 'numeric',
+    });
+    const timePart = date.toLocaleTimeString('en-US', {
+        hour: 'numeric',
+        minute: '2-digit',
+    });
+    return `${datePart} · ${timePart}`;
+};
+
+export const formatLoggedDateTime = (loggedAt?: string | null, createdAt?: string | null) => {
+    return formatDateTime(loggedAt || createdAt, 'Recently logged');
 };

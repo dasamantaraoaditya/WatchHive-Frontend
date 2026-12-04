@@ -58,7 +58,7 @@ export const EntriesPage: React.FC = () => {
     const [isWatchingLoading, setIsWatchingLoading] = useState(false);
     const [watchingError, setWatchingError] = useState<string | null>(null);
     const [watchingPagination, setWatchingPagination] = useState({ total: 0, limit: 20, offset: 0, hasMore: false });
-    const [watchingSort, setWatchingSort] = useState('recent-desc');
+    const [watchingSort, setWatchingSort] = useState('loggedAt-desc');
     const [watchingTypeFilter, setWatchingTypeFilter] = useState<string | null>(null);
     const [searchQueries, setSearchQueries] = useState({
         history: '',
@@ -194,7 +194,12 @@ export const EntriesPage: React.FC = () => {
     const sortedWatchingEntries = [...watchingEntries]
         .sort((a, b) => {
             const [field, order] = watchingSort.split('-') as [string, string];
-            if (field === 'recent') {
+            if (field === 'loggedAt') {
+                const dateA = new Date(a.loggedAt || a.createdAt || 0).getTime();
+                const dateB = new Date(b.loggedAt || b.createdAt || 0).getTime();
+                return order === 'desc' ? dateB - dateA : dateA - dateB;
+            }
+            if (field === 'createdAt' || field === 'recent') {
                 const dateA = new Date(a.createdAt || 0).getTime();
                 const dateB = new Date(b.createdAt || 0).getTime();
                 return order === 'desc' ? dateB - dateA : dateA - dateB;
@@ -276,8 +281,10 @@ export const EntriesPage: React.FC = () => {
                                 sortBy={watchingSort}
                                 onSortChange={setWatchingSort}
                                 sortOptions={[
-                                    { value: 'recent-desc', label: 'Recently Added' },
-                                    { value: 'recent-asc', label: 'Oldest Added' },
+                                    { value: 'loggedAt-desc', label: 'Recently Logged' },
+                                    { value: 'loggedAt-asc', label: 'Oldest Logged' },
+                                    { value: 'createdAt-desc', label: 'Newly Added' },
+                                    { value: 'createdAt-asc', label: 'Oldest Added' },
                                     { value: 'title-asc', label: 'Title: A-Z' },
                                     { value: 'title-desc', label: 'Title: Z-A' }
                                 ]}

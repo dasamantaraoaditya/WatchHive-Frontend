@@ -41,6 +41,7 @@ export const SuggestionsTab: React.FC<SuggestionsTabProps> = ({
         title: string;
         type: 'MOVIE' | 'TV_SHOW';
         posterPath?: string | null;
+        overview?: string | null;
         suggestedByUserId?: string | null;
         suggestionIds?: string[];
     } | null>(null);
@@ -326,8 +327,10 @@ export const SuggestionsTab: React.FC<SuggestionsTabProps> = ({
                                     onLogWatch={(it) => setEntryFormPrefill({
                                         tmdbId: it.tmdbId,
                                         title: it.title,
-                                        type: it.mediaType === 'tv' ? 'TV_SHOW' : 'MOVIE',
-                                        posterPath: it.posterPath
+                                        type: it.mediaType?.toLowerCase().includes('tv') ? 'TV_SHOW' : 'MOVIE',
+                                        posterPath: it.posterPath,
+                                        overview: it.overview || null,
+                                        suggestedByUserId: it.suggestedBy?.id || null,
                                     })}
                                 />
                             ))}
@@ -451,6 +454,7 @@ export const SuggestionsTab: React.FC<SuggestionsTabProps> = ({
                             title: entryFormPrefill.title,
                             type: entryFormPrefill.type,
                             posterPath: entryFormPrefill.posterPath,
+                            overview: entryFormPrefill.overview,
                             suggestedByUserId: entryFormPrefill.suggestedByUserId,
                         }}
                         onSuccess={async () => {

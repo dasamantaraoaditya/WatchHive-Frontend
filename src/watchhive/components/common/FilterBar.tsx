@@ -110,8 +110,18 @@ export const FilterBar: React.FC<FilterBarProps> = ({
                                 const lower = option.label.toLowerCase();
 
                                 if (window.innerWidth < 640 || (window.matchMedia && window.matchMedia('(max-width: 640px)').matches)) {
-                                    if (lower.includes('recently watched') || lower.includes('recent watch')) {
-                                        shortLabel = 'Recent';
+                                    if (lower.includes('recently logged') || lower.includes('recent log')) {
+                                        shortLabel = 'Recent Log';
+                                    } else if (lower.includes('oldest logged')) {
+                                        shortLabel = 'Oldest Log';
+                                    } else if (lower.includes('recently watched') || lower.includes('recent watch')) {
+                                        shortLabel = 'Recent Watch';
+                                    } else if (lower.includes('oldest watched')) {
+                                        shortLabel = 'Oldest Watch';
+                                    } else if (lower.includes('newly added') || lower.includes('recently added') || lower.includes('recent add')) {
+                                        shortLabel = 'Newly Added';
+                                    } else if (lower.includes('oldest added')) {
+                                        shortLabel = 'Oldest Added';
                                     } else if (lower.includes('oldest')) {
                                         shortLabel = 'Oldest';
                                     } else if (lower.includes('highest rated') || lower.includes('highest rating') || lower.includes('top rated')) {
@@ -120,8 +130,6 @@ export const FilterBar: React.FC<FilterBarProps> = ({
                                         shortLabel = 'Lowest';
                                     } else if (lower.includes('recently suggested') || lower.includes('recent suggest')) {
                                         shortLabel = 'Suggested';
-                                    } else if (lower.includes('recently added') || lower.includes('recent add')) {
-                                        shortLabel = 'Newest';
                                     } else if (lower.includes('title: a-z') || lower.includes('movie: a-z') || lower.includes('a-z')) {
                                         shortLabel = 'A to Z';
                                     } else if (lower.includes('title: z-a') || lower.includes('movie: z-a') || lower.includes('z-a')) {
@@ -129,6 +137,10 @@ export const FilterBar: React.FC<FilterBarProps> = ({
                                     }
                                 } else {
                                     // Clean up desktop labels as well to keep them intuitive
+                                    if (lower.includes('recently logged')) shortLabel = 'Recently Logged';
+                                    if (lower.includes('oldest logged')) shortLabel = 'Oldest Logged';
+                                    if (lower.includes('newly added')) shortLabel = 'Newly Added';
+                                    if (lower.includes('oldest added')) shortLabel = 'Oldest Added';
                                     if (lower.includes('recently watched')) shortLabel = 'Recently Watched';
                                     if (lower.includes('oldest watched')) shortLabel = 'Oldest Watched';
                                     if (lower.includes('highest rated')) shortLabel = 'Highest Rated';
