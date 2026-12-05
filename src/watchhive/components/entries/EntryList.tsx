@@ -309,7 +309,7 @@ export const EntryList: React.FC<EntryListProps> = ({
     const [isLoading, setIsLoading] = useState(true);
     const [error, setError] = useState<string | null>(null);
     const [selectedEntry, setSelectedEntry] = useState<{ entry: Entry, details: TmdbDetails | null } | null>(null);
-    const [sortBy, setSortBy] = useState<'loggedAt' | 'watchedAt' | 'createdAt' | 'rating' | 'title'>('loggedAt');
+    const [sortBy, setSortBy] = useState<'loggedAt' | 'completedAt' | 'watchedAt' | 'createdAt' | 'rating' | 'title'>('loggedAt');
     const [sortOrder, setSortOrder] = useState<'asc' | 'desc'>('desc');
     const [typeFilter, setTypeFilter] = useState<string | null>(null);
     const [pagination, setPagination] = useState({
@@ -414,8 +414,10 @@ export const EntryList: React.FC<EntryListProps> = ({
                         setSortOrder(newOrder);
                     }}
                     sortOptions={[
-                        { value: 'watchedAt-desc', label: 'Recently Watched' },
-                        { value: 'watchedAt-asc', label: 'Oldest Watched' },
+                        { value: 'loggedAt-desc', label: 'Recently Logged' },
+                        { value: 'loggedAt-asc', label: 'Oldest Logged' },
+                        { value: 'completedAt-desc', label: 'Newly Watched' },
+                        { value: 'completedAt-asc', label: 'Oldest Watched' },
                         { value: 'rating-desc', label: 'Highest Rated' },
                         { value: 'rating-asc', label: 'Lowest Rated' },
                         { value: 'title-asc', label: 'Movie: A-Z' },
@@ -583,9 +585,8 @@ export const EntryList: React.FC<EntryListProps> = ({
                 sortOptions={[
                     { value: 'loggedAt-desc', label: 'Recently Logged' },
                     { value: 'loggedAt-asc', label: 'Oldest Logged' },
-                    { value: 'createdAt-desc', label: 'Newly Added' },
-                    { value: 'watchedAt-desc', label: 'Recently Watched' },
-                    { value: 'watchedAt-asc', label: 'Oldest Watched' },
+                    { value: 'completedAt-desc', label: 'Newly Watched' },
+                    { value: 'completedAt-asc', label: 'Oldest Watched' },
                     { value: 'rating-desc', label: 'Highest Rated' },
                     { value: 'rating-asc', label: 'Lowest Rated' },
                     { value: 'title-asc', label: 'Movie: A-Z' },

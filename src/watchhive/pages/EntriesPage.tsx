@@ -199,6 +199,14 @@ export const EntriesPage: React.FC = () => {
                 const dateB = new Date(b.loggedAt || b.createdAt || 0).getTime();
                 return order === 'desc' ? dateB - dateA : dateA - dateB;
             }
+            if (field === 'completedAt') {
+                const dateA = a.completedAt || a.watchedAt ? new Date((a.completedAt || a.watchedAt)!).getTime() : null;
+                const dateB = b.completedAt || b.watchedAt ? new Date((b.completedAt || b.watchedAt)!).getTime() : null;
+                if (dateA === null && dateB === null) return 0;
+                if (dateA === null) return 1;
+                if (dateB === null) return -1;
+                return order === 'desc' ? dateB - dateA : dateA - dateB;
+            }
             if (field === 'createdAt' || field === 'recent') {
                 const dateA = new Date(a.createdAt || 0).getTime();
                 const dateB = new Date(b.createdAt || 0).getTime();
@@ -283,8 +291,6 @@ export const EntriesPage: React.FC = () => {
                                 sortOptions={[
                                     { value: 'loggedAt-desc', label: 'Recently Logged' },
                                     { value: 'loggedAt-asc', label: 'Oldest Logged' },
-                                    { value: 'createdAt-desc', label: 'Newly Added' },
-                                    { value: 'createdAt-asc', label: 'Oldest Added' },
                                     { value: 'title-asc', label: 'Title: A-Z' },
                                     { value: 'title-desc', label: 'Title: Z-A' }
                                 ]}

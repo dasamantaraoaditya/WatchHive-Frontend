@@ -114,12 +114,14 @@ export const FilterBar: React.FC<FilterBarProps> = ({
                                         shortLabel = 'Recent Log';
                                     } else if (lower.includes('oldest logged')) {
                                         shortLabel = 'Oldest Log';
+                                    } else if (lower.includes('newly watched')) {
+                                        shortLabel = 'New Watch';
                                     } else if (lower.includes('recently watched') || lower.includes('recent watch')) {
                                         shortLabel = 'Recent Watch';
                                     } else if (lower.includes('oldest watched')) {
                                         shortLabel = 'Oldest Watch';
                                     } else if (lower.includes('newly added') || lower.includes('recently added') || lower.includes('recent add')) {
-                                        shortLabel = 'Newly Added';
+                                        shortLabel = 'Recently Added';
                                     } else if (lower.includes('oldest added')) {
                                         shortLabel = 'Oldest Added';
                                     } else if (lower.includes('oldest')) {
@@ -139,6 +141,7 @@ export const FilterBar: React.FC<FilterBarProps> = ({
                                     // Clean up desktop labels as well to keep them intuitive
                                     if (lower.includes('recently logged')) shortLabel = 'Recently Logged';
                                     if (lower.includes('oldest logged')) shortLabel = 'Oldest Logged';
+                                    if (lower.includes('newly watched')) shortLabel = 'Newly Watched';
                                     if (lower.includes('newly added')) shortLabel = 'Newly Added';
                                     if (lower.includes('oldest added')) shortLabel = 'Oldest Added';
                                     if (lower.includes('recently watched')) shortLabel = 'Recently Watched';

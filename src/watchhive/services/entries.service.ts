@@ -109,7 +109,7 @@ export interface GetEntriesParams {
     search?: string;
     limit?: number; // Default should be 10
     offset?: number;
-    sortBy?: 'loggedAt' | 'watchedAt' | 'createdAt' | 'rating' | 'title';
+    sortBy?: 'loggedAt' | 'completedAt' | 'watchedAt' | 'createdAt' | 'rating' | 'title';
     order?: 'asc' | 'desc';
 }
 
