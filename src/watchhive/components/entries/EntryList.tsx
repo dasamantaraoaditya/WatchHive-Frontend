@@ -224,10 +224,20 @@ export const EntryCard: React.FC<{
                     )}
                     <div className="flex flex-col gap-0.5 mb-1.5">
                         <div className="text-[10px] text-[#2D2926]/65 font-bold flex items-center justify-between gap-2">
-                            <span className="truncate">
-                                {entry.isWatching
-                                    ? (entry.startedAt ? `Started ${formatDate(entry.startedAt)}` : 'Currently Watching')
-                                    : (entry.watchedAt ? `Watched ${formatDate(entry.watchedAt)}` : 'Watch date not set')}
+                            <span className="flex items-center gap-1 min-w-0">
+                                <span
+                                    className="material-symbols-outlined text-[12px] text-[#2D2926]/55 shrink-0"
+                                    aria-hidden="true"
+                                >
+                                    {entry.isWatching ? 'play_circle' : 'event_available'}
+                                </span>
+                                <span className="truncate">
+                                    {entry.isWatching
+                                        ? (entry.startedAt ? `Started ${formatDate(entry.startedAt)}` : 'Currently Watching')
+                                        : ((entry.completedAt || entry.watchedAt)
+                                            ? `Completed ${formatDate(entry.completedAt || entry.watchedAt)}`
+                                            : 'Watch date not set')}
+                                </span>
                             </span>
                             {entry.watchLocation && (
                                 <span className="flex items-center gap-0.5 px-1.5 py-0.5 bg-[#ffb700]/10 text-[#2D2926] border border-[#ffb700]/30 rounded-md font-black uppercase text-[8px] tracking-wider select-none shrink-0" title={entry.watchLocation}>
@@ -237,7 +247,7 @@ export const EntryCard: React.FC<{
                             )}
                         </div>
                         <div className="text-[10px] text-[#2D2926]/45 font-semibold flex items-center gap-1" title="Logged date and time">
-                            <span className="material-symbols-outlined text-[11px] opacity-70">schedule</span>
+                            <span className="material-symbols-outlined text-[11px] opacity-70 shrink-0" aria-hidden="true">schedule</span>
                             <span className="truncate">Logged {formatLoggedDateTime(entry.loggedAt, entry.createdAt)}</span>
                         </div>
                     </div>
