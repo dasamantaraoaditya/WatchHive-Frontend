@@ -1,5 +1,5 @@
 import React, { useState, useEffect, useCallback, useRef } from 'react';
-import { Link } from 'react-router-dom';
+import { Link, useNavigate } from 'react-router-dom';
 
 import { feedApi, FeedItem, getDismissedEditorialIds, dismissEditorialId } from '../services/feed.service';
 import { userService } from '../services/userService';
@@ -14,11 +14,20 @@ import { useUI, useAuth } from '../contexts';
 import { PageLayout } from '../components/layout';
 import { SmartSuggestHeroCard } from '../components/suggestions';
 import { FeedAddFriendsCard } from '../components/feed/FeedAddFriendsCard';
+import {
+    YearReviewAnnouncementBanner,
+    YEAR_REVIEW_BANNER_KEY,
+    getYearReviewLocalStorageKey,
+    markYearReviewBannerDismissedLocally,
+} from '../components/feed/YearReviewAnnouncementBanner';
 
 export const FeedPage: React.FC = () => {
+    const navigate = useNavigate();
     const isOnline = useOnlineStatus();
     const { setPageTitle, setPageIcon } = useUI();
-    const { user } = useAuth();
+    const { user, updateUser } = useAuth();
+    const reviewYear = new Date().getFullYear();
+    const yearReviewKey = YEAR_REVIEW_BANNER_KEY(reviewYear);
 
     useEffect(() => {
         setPageTitle('The Hive Feed');
@@ -51,6 +60,51 @@ export const FeedPage: React.FC = () => {
             return false;
         }
     });
+    const [isYearReviewBannerDismissedLocal, setIsYearReviewBannerDismissedLocal] = useState<boolean>(() => {
+        if (!user?.id) return false;
+        try {
+            return localStorage.getItem(getYearReviewLocalStorageKey(user.id, reviewYear)) === 'true';
+        } catch {
+            return false;
+        }
+    });
+
+    useEffect(() => {
+        if (!user?.id) return;
+        try {
+            if (localStorage.getItem(getYearReviewLocalStorageKey(user.id, reviewYear)) === 'true') {
+                setIsYearReviewBannerDismissedLocal(true);
+            }
+        } catch {}
+    }, [user?.id, reviewYear]);
+
+    const persistYearReviewBannerDismissal = useCallback(() => {
+        if (!user?.id) return;
+        setIsYearReviewBannerDismissedLocal(true);
+        markYearReviewBannerDismissedLocally(user.id, reviewYear);
+        updateUser({
+            ...user,
+            preferences: {
+                ...(user.preferences || {}),
+                dismissedAnnouncements: {
+                    ...(user.preferences?.dismissedAnnouncements || {}),
+                    [yearReviewKey]: true,
+                },
+            },
+        });
+        userService.dismissAnnouncement(yearReviewKey).catch(() => {});
+    }, [user, reviewYear, yearReviewKey, updateUser]);
+
+    const handleOpenYearReviewFromBanner = useCallback(() => {
+        persistYearReviewBannerDismissal();
+        navigate(`/watch-hive/year-review?year=${reviewYear}`);
+    }, [persistYearReviewBannerDismissal, navigate, reviewYear]);
+
+    const showYearReviewBanner = Boolean(
+        user?.id &&
+        !isYearReviewBannerDismissedLocal &&
+        !user.preferences?.dismissedAnnouncements?.[yearReviewKey]
+    );
 
     useEffect(() => {
         if (!user?.id || !isOnline) return;
@@ -226,6 +280,15 @@ export const FeedPage: React.FC = () => {
                 {/* Main Feed Content Area - Centered in the remaining space */}
                 <div className="flex-1 flex justify-center min-w-0">
                     <div className="w-full max-w-[680px] flex flex-col gap-6">
+                        {/* One-Time Start-of-App Year-End Review Banner */}
+                        {showYearReviewBanner && (
+                            <YearReviewAnnouncementBanner
+                                year={reviewYear}
+                                onOpen={handleOpenYearReviewFromBanner}
+                                onDismiss={persistYearReviewBannerDismissal}
+                            />
+                        )}
+
                         {/* SmartSuggest Hero Spark Card */}
                         <SmartSuggestHeroCard />
 

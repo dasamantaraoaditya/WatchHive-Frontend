@@ -3,10 +3,10 @@ import api from './api';
 export interface Notification {
     id: string;
     userId: string;
-    type: 'FOLLOW' | 'FOLLOW_REQUEST' | 'FOLLOW_ACCEPT' | 'FOLLOW_REJECT' | 'LIKE' | 'COMMENT' | 'REPLY' | 'MENTION' | 'SUGGESTION' | 'FRIEND_STARTED_WATCHING' | 'FRIEND_LOGGED_WATCH';
+    type: 'FOLLOW' | 'FOLLOW_REQUEST' | 'FOLLOW_ACCEPT' | 'FOLLOW_REJECT' | 'LIKE' | 'COMMENT' | 'REPLY' | 'MENTION' | 'SUGGESTION' | 'FRIEND_STARTED_WATCHING' | 'FRIEND_LOGGED_WATCH' | 'YEAR_REVIEW';
     content: {
-        actorId: string;
-        actorName: string;
+        actorId?: string;
+        actorName?: string;
         actorAvatar?: string | null;
         entryId?: string;
         entryTitle?: string;
@@ -17,6 +17,12 @@ export interface Notification {
         review?: string | null;
         isWatching?: boolean;
         tmdbId?: number | null;
+        campaignKey?: string;
+        year?: number;
+        title?: string;
+        message?: string;
+        directions?: string[];
+        url?: string;
     };
     isRead: boolean;
     createdAt: string;

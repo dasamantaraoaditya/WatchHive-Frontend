@@ -94,6 +94,10 @@ export const userService = {
         return response?.user || response;
     },
 
+    async dismissAnnouncement(key: string): Promise<{ success: boolean; preferences?: any }> {
+        return await apiClient.post('/users/me/announcements/dismiss', { key });
+    },
+
     async deleteAccount(): Promise<void> {
         return apiClient.delete('/users/me');
     },

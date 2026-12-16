@@ -72,6 +72,13 @@ const NotificationList: React.FC<NotificationListProps> = ({ onClose }) => {
                     return <>{actor} reviewed <strong>{content.entryTitle}</strong></>;
                 }
                 return <>{actor} finished watching <strong>{content.entryTitle}</strong></>;
+            case 'YEAR_REVIEW':
+                return (
+                    <>
+                        <strong>{content.title || `Your ${content.year || new Date().getFullYear()} Year-End Review is Ready!`}</strong>{' '}
+                        Open here or go to <strong>Profile → Show Your Year-End Review</strong>, then tap <strong>Share</strong> on Slide 5 to post Story cards or copy your link.
+                    </>
+                );
             default:
                 return 'New activity in your network';
         }
@@ -88,11 +95,15 @@ const NotificationList: React.FC<NotificationListProps> = ({ onClose }) => {
             case 'FOLLOW_REJECT': return '❌';
             case 'FRIEND_STARTED_WATCHING': return '👁️';
             case 'FRIEND_LOGGED_WATCH': return '🎬';
+            case 'YEAR_REVIEW': return '✨';
             default: return '🔔';
         }
     };
 
     const getLink = (n: any) => {
+        if (n.type === 'YEAR_REVIEW') {
+            return n.content?.url || `/watch-hive/year-review?year=${n.content?.year || new Date().getFullYear()}`;
+        }
         if (n.type === 'FOLLOW' || n.type === 'FOLLOW_REQUEST' || n.type === 'FOLLOW_ACCEPT' || n.type === 'FOLLOW_REJECT') {
             return `/watch-hive/profile/${n.content.actorId}`;
         }

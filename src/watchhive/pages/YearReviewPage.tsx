@@ -2,6 +2,11 @@ import React, { useEffect, useState } from 'react';
 import { useParams, useSearchParams, useNavigate, Link } from 'react-router-dom';
 import { useAuth, useUI } from '../contexts';
 import { yearReviewService, YearReviewData } from '../services/yearReview.service';
+import { userService } from '../services/userService';
+import {
+    YEAR_REVIEW_BANNER_KEY,
+    markYearReviewBannerDismissedLocally,
+} from '../components/feed/YearReviewAnnouncementBanner';
 import { YearEndReviewSlideshow } from '../components/yearReview/YearEndReviewSlideshow';
 import { PageLayout } from '../components/layout';
 import { BeeLoader, ErrorState } from '../components/common';
@@ -10,7 +15,7 @@ export const YearReviewPage: React.FC = () => {
     const { year: yearParam, username } = useParams<{ year?: string; username?: string }>();
     const [searchParams, setSearchParams] = useSearchParams();
     const navigate = useNavigate();
-    const { isAuthenticated, user } = useAuth();
+    const { isAuthenticated, user, updateUser } = useAuth();
     const { setPageTitle, setPageIcon } = useUI();
 
     const parsedYear = yearParam
@@ -48,6 +53,27 @@ export const YearReviewPage: React.FC = () => {
     useEffect(() => {
         loadReview(parsedYear);
     }, [parsedYear, username, token]);
+
+    // If owner opens their own Year-End Review via Profile or Notification, mark banner seen
+    useEffect(() => {
+        if (!isPublicRoute && user?.id) {
+            const key = YEAR_REVIEW_BANNER_KEY(parsedYear);
+            markYearReviewBannerDismissedLocally(user.id, parsedYear);
+            if (!user.preferences?.dismissedAnnouncements?.[key]) {
+                updateUser({
+                    ...user,
+                    preferences: {
+                        ...(user.preferences || {}),
+                        dismissedAnnouncements: {
+                            ...(user.preferences?.dismissedAnnouncements || {}),
+                            [key]: true,
+                        },
+                    },
+                });
+                userService.dismissAnnouncement(key).catch(() => {});
+            }
+        }
+    }, [isPublicRoute, user?.id, parsedYear]);
 
     const handleYearChange = (nextYear: number) => {
         if (username) {

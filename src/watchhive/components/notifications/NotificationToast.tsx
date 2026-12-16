@@ -38,6 +38,7 @@ export const NotificationToast: React.FC<NotificationToastProps> = ({ toast, onC
             case 'SUGGESTION': return 'auto_awesome';
             case 'FRIEND_STARTED_WATCHING': return 'visibility';
             case 'FRIEND_LOGGED_WATCH': return 'movie';
+            case 'YEAR_REVIEW': return 'auto_awesome';
             default: return 'notifications';
         }
     };
@@ -69,6 +70,8 @@ export const NotificationToast: React.FC<NotificationToastProps> = ({ toast, onC
                     return `${actor} reviewed "${notification.content.entryTitle || ''}"`;
                 }
                 return `${actor} finished watching "${notification.content.entryTitle || ''}"`;
+            case 'YEAR_REVIEW':
+                return notification.content.title || `Your ${notification.content.year || new Date().getFullYear()} Year-End Review is Ready! Tap to view & share.`;
             default:
                 return `${actor} sent you a notification`;
         }
@@ -76,7 +79,9 @@ export const NotificationToast: React.FC<NotificationToastProps> = ({ toast, onC
 
     const handleClick = () => {
         onClose();
-        if (['LIKE', 'COMMENT', 'REPLY', 'FRIEND_STARTED_WATCHING', 'FRIEND_LOGGED_WATCH'].includes(notification.type)) {
+        if (notification.type === 'YEAR_REVIEW') {
+            navigate(notification.content?.url || `/watch-hive/year-review?year=${notification.content?.year || new Date().getFullYear()}`);
+        } else if (['LIKE', 'COMMENT', 'REPLY', 'FRIEND_STARTED_WATCHING', 'FRIEND_LOGGED_WATCH'].includes(notification.type)) {
             navigate('/watch-hive/feed');
         } else {
             navigate('/watch-hive/notifications');
