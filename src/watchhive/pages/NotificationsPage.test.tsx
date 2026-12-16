@@ -8,6 +8,7 @@ const mockFetchNotifications = vi.fn();
 const mockMarkAllAsRead = vi.fn();
 
 let mockNotificationsState: Array<any> = [];
+let mockUnreadCount = 0;
 
 vi.mock('react-router-dom', async () => {
     const actual = await vi.importActual<typeof import('react-router-dom')>('react-router-dom');
@@ -20,6 +21,7 @@ vi.mock('react-router-dom', async () => {
 vi.mock('../contexts/NotificationContext', () => ({
     useNotifications: () => ({
         notifications: mockNotificationsState,
+        unreadCount: mockUnreadCount,
         loading: false,
         error: null,
         hasMore: false,
@@ -54,6 +56,7 @@ vi.mock('../components/notifications/PushOptInBanner', () => ({
 describe('NotificationsPage ActivityHub header actions', () => {
     beforeEach(() => {
         vi.clearAllMocks();
+        mockUnreadCount = 1;
         mockNotificationsState = [
             {
                 id: 'n-1',
@@ -91,6 +94,7 @@ describe('NotificationsPage ActivityHub header actions', () => {
     });
 
     it('disables Mark All as Read with warm cream styling when all notifications are already read', () => {
+        mockUnreadCount = 0;
         mockNotificationsState = [
             {
                 id: 'n-2',

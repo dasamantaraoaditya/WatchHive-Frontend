@@ -10,6 +10,7 @@ import { PushOptInBanner } from '../components/notifications/PushOptInBanner';
 const NotificationsPage: React.FC = () => {
     const {
         notifications,
+        unreadCount,
         loading,
         error,
         hasMore,
@@ -26,7 +27,7 @@ const NotificationsPage: React.FC = () => {
 
     const notificationsRef = useRef(notifications);
     const markAllAsReadRef = useRef(markAllAsRead);
-    const hasUnread = notifications.some(n => !n.isRead);
+    const hasUnread = unreadCount > 0 || notifications.some(n => !n.isRead);
 
     useEffect(() => {
         notificationsRef.current = notifications;
