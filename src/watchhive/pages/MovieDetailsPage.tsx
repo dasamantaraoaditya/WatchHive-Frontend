@@ -6,6 +6,7 @@ import apiClient from '../services/api';
 import { useWatchlist } from '../contexts/WatchlistContext';
 import { useAuth } from '../contexts/AuthContext';
 import { EntryForm } from '../components/entries/EntryForm';
+import { formatLoggedDateTime } from '../components/entries/types';
 import { SuggestUserSelector } from '../components/suggestions/SuggestUserSelector';
 import { useUI, useCustomAlert } from '../contexts';
 import { entriesApi, Entry } from '../services/entries.service';
@@ -749,8 +750,11 @@ export const MovieDetailsPage: React.FC = () => {
                                                     <h3 className="text-base font-black text-[#2D2926]">
                                                         {userEntry.isWatching ? 'Currently Watching' : 'Your Watch Entry'}
                                                     </h3>
-                                                    <p className="text-xs font-bold text-slate-400">
-                                                        {userEntry.isWatching ? 'In your active watching queue' : (userEntry.watchedAt ? `Logged on ${formatDate(userEntry.watchedAt)}` : 'Logged to your Hive')}
+                                                    <p className="text-xs font-bold text-slate-500">
+                                                        {userEntry.isWatching
+                                                            ? (userEntry.startedAt ? `Started ${formatDate(userEntry.startedAt)}` : 'In your active watching queue')
+                                                            : (userEntry.watchedAt ? `Watched ${formatDate(userEntry.watchedAt)}` : 'Watch date not set')}
+                                                        {` • Logged ${formatLoggedDateTime(userEntry.loggedAt, userEntry.createdAt)}`}
                                                         {userEntry.rating ? ` • Rated ${userEntry.rating} / 10` : ''}
                                                     </p>
                                                 </div>
@@ -1372,7 +1376,7 @@ export const MovieDetailsPage: React.FC = () => {
                                                             {fe.user?.displayName || fe.user?.username}
                                                         </p>
                                                         <p className="text-[10px] font-semibold text-slate-400">
-                                                            @{fe.user?.username} {fe.watchedAt ? `• ${formatDate(fe.watchedAt)}` : ''}
+                                                            @{fe.user?.username} {fe.watchedAt ? `• Watched ${formatDate(fe.watchedAt)}` : ''} {fe.loggedAt || fe.createdAt ? `• Logged ${formatLoggedDateTime(fe.loggedAt, fe.createdAt)}` : ''}
                                                         </p>
                                                     </div>
                                                 </div>

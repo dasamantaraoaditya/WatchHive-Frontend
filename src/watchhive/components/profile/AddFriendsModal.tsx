@@ -1,4 +1,4 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useRef } from 'react';
 import { createPortal } from 'react-dom';
 import { useNavigate } from 'react-router-dom';
 import { User } from '../../types/user.types';
@@ -19,13 +19,15 @@ export const AddFriendsModal: React.FC<AddFriendsModalProps> = ({ isOpen, onClos
     const [followingMap, setFollowingMap] = useState<Record<string, boolean>>({});
     const [loadingFollowMap, setLoadingFollowMap] = useState<Record<string, boolean>>({});
     const [copied, setCopied] = useState(false);
+    const seenIdsRef = useRef<Set<string>>(new Set());
 
     const inviteUrl = `${window.location.origin}/signup?ref=${currentUser.username}`;
     const inviteText = `Join me on WatchersHive! Check out my cinematic journey and let's build our movie hive together. 🐝🎥`;
 
     useEffect(() => {
         if (isOpen) {
-            fetchSuggestedUsers();
+            seenIdsRef.current.clear();
+            fetchSuggestedUsers(false);
             document.body.style.overflow = 'hidden';
             document.body.setAttribute('data-modal-open', 'true');
         } else {
@@ -38,11 +40,24 @@ export const AddFriendsModal: React.FC<AddFriendsModalProps> = ({ isOpen, onClos
         };
     }, [isOpen]);
 
-    const fetchSuggestedUsers = async () => {
+    const fetchSuggestedUsers = async (isRefresh = false) => {
+        if (loadingSuggestions) return;
         setLoadingSuggestions(true);
         try {
-            const data = await userService.getSuggestedUsers();
-            setSuggestedUsers(data || []);
+            const excludeIds = isRefresh ? Array.from(seenIdsRef.current) : undefined;
+            const data = (await userService.getSuggestedUsers({
+                refresh: isRefresh,
+                excludeIds,
+            })) || [];
+            setSuggestedUsers(data);
+
+            const visibleIds = data.slice(0, 5).map(u => u.id);
+            const hasUnseen = visibleIds.some(id => !seenIdsRef.current.has(id));
+            if (!hasUnseen) {
+                seenIdsRef.current = new Set(visibleIds);
+            } else {
+                visibleIds.forEach(id => seenIdsRef.current.add(id));
+            }
         } catch (error) {
             console.error('Failed to load suggested cinephiles', error);
         } finally {
@@ -221,11 +236,13 @@ export const AddFriendsModal: React.FC<AddFriendsModalProps> = ({ isOpen, onClos
                                 <h3 className="text-xs font-bold uppercase tracking-wider text-slate-700">Suggested Friends</h3>
                             </div>
                             <button 
-                                onClick={fetchSuggestedUsers} 
-                                className="text-slate-400 hover:text-amber-700 text-xs font-bold flex items-center gap-1 transition-colors"
+                                type="button"
+                                onClick={() => fetchSuggestedUsers(true)} 
+                                disabled={loadingSuggestions}
+                                className="text-slate-500 hover:text-amber-700 disabled:opacity-50 text-xs font-bold flex items-center gap-1 transition-colors cursor-pointer"
                                 title="Refresh suggestions"
                             >
-                                <span className="material-symbols-outlined text-sm">refresh</span>
+                                <span className={`material-symbols-outlined text-sm ${loadingSuggestions ? 'animate-spin' : ''}`}>refresh</span>
                                 Refresh
                             </button>
                         </div>

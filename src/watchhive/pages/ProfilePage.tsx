@@ -457,15 +457,15 @@ export const ProfilePage: React.FC = () => {
                     </div>
                     
                     {/* Buttons Container */}
-                    <div className="flex flex-col sm:flex-row md:flex-col gap-2.5 w-full md:w-auto md:min-w-[190px] shrink-0 justify-center md:pt-4">
+                    <div className="flex flex-col sm:flex-row sm:flex-wrap md:flex-col gap-2.5 w-full md:w-auto md:min-w-[220px] shrink-0 justify-center md:pt-4">
                         <button 
                             onClick={() => setIsEditingBio(true)} 
-                            className="w-full sm:w-auto md:w-44 bg-[#ffb700] hover:bg-[#ffaa00] text-[#2D2926] font-bold py-3 px-4 rounded-xl transition-all text-[13px] shadow-md shadow-[#ffb700]/20 flex items-center justify-center gap-2 cursor-pointer whitespace-nowrap"
+                            className="w-full sm:w-auto md:w-full bg-[#ffb700] hover:bg-[#ffaa00] text-[#2D2926] font-bold py-3 px-4 rounded-xl transition-all text-[13px] shadow-md shadow-[#ffb700]/20 flex items-center justify-center gap-2 cursor-pointer whitespace-nowrap"
                         >
                             <span className="material-symbols-outlined text-[18px]">edit</span>
                             <span>Edit Profile</span>
                         </button>
-                        <div className="flex items-center gap-2 w-full sm:w-auto md:w-44">
+                        <div className="flex items-center gap-2 w-full sm:w-auto md:w-full">
                             <button 
                                 onClick={() => navigate(`/watch-hive/profile/${user.id}?preview=true`)} 
                                 className="flex-1 bg-white border border-slate-200 text-slate-700 font-bold py-3 px-3 rounded-xl hover:bg-slate-50 transition-all text-[13px] flex items-center justify-center gap-2 shadow-sm cursor-pointer whitespace-nowrap"
@@ -483,6 +483,14 @@ export const ProfilePage: React.FC = () => {
                                 <span className="material-symbols-outlined text-[20px]">person_add</span>
                             </button>
                         </div>
+                        <button
+                            type="button"
+                            onClick={() => navigate(`/watch-hive/year-review?year=${new Date().getFullYear()}`)}
+                            className="w-full sm:w-auto md:w-full bg-[#FFF3E0] hover:bg-[#ffb700]/25 text-[#2D2926] border border-[#ffb700]/60 font-black py-2.5 px-3.5 rounded-xl transition-all text-[12px] flex items-center justify-center gap-1.5 shadow-2xs cursor-pointer whitespace-nowrap"
+                        >
+                            <span className="material-symbols-outlined text-[17px] text-[#e59700]">auto_awesome</span>
+                            <span>Show Your Year-End Review</span>
+                        </button>
                     </div>
 
                 </div>

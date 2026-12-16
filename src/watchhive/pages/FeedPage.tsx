@@ -1,7 +1,7 @@
-import React, { useState, useEffect, useCallback } from 'react';
-import { Link } from 'react-router-dom';
+import React, { useState, useEffect, useCallback, useRef } from 'react';
+import { Link, useNavigate } from 'react-router-dom';
 
-import { feedApi, FeedItem } from '../services/feed.service';
+import { feedApi, FeedItem, getDismissedEditorialIds, dismissEditorialId } from '../services/feed.service';
 import { userService } from '../services/userService';
 import { User } from '../types';
 import { FeedCard } from '../components/feed/FeedCard';
@@ -14,26 +14,41 @@ import { useUI, useAuth } from '../contexts';
 import { PageLayout } from '../components/layout';
 import { SmartSuggestHeroCard } from '../components/suggestions';
 import { FeedAddFriendsCard } from '../components/feed/FeedAddFriendsCard';
+import {
+    YearReviewAnnouncementBanner,
+    YEAR_REVIEW_BANNER_KEY,
+    getYearReviewLocalStorageKey,
+    markYearReviewBannerDismissedLocally,
+} from '../components/feed/YearReviewAnnouncementBanner';
 
 export const FeedPage: React.FC = () => {
+    const navigate = useNavigate();
     const isOnline = useOnlineStatus();
     const { setPageTitle, setPageIcon } = useUI();
-    const { user } = useAuth();
+    const { user, updateUser } = useAuth();
+    const reviewYear = new Date().getFullYear();
+    const yearReviewKey = YEAR_REVIEW_BANNER_KEY(reviewYear);
 
     useEffect(() => {
         setPageTitle('The Hive Feed');
         setPageIcon('diversity_3');
     }, [setPageTitle, setPageIcon]);
 
-    // State
-    const [items, setItems] = useState<FeedItem[]>([]);
-    const [nextPage, setNextPage] = useState<number | null>(1);
+    // State (optimistically hydrated from SWR cache if warm)
+    const initialCachedFeed = useRef(feedApi.getCachedFeed());
+    const [items, setItems] = useState<FeedItem[]>(() => {
+        const cached = initialCachedFeed.current?.items || [];
+        const dismissed = getDismissedEditorialIds();
+        return cached.filter(it => !dismissed.has(it.id));
+    });
+    const [nextPage, setNextPage] = useState<number | null>(() => initialCachedFeed.current?.nextPage ?? 1);
     const [loading, setLoading] = useState(false);
-    const [initialLoading, setInitialLoading] = useState(true);
+    const [initialLoading, setInitialLoading] = useState(() => !(initialCachedFeed.current?.items?.length));
     const [error, setError] = useState<string | null>(null);
-    const [hasMore, setHasMore] = useState(true);
+    const [hasMore, setHasMore] = useState(() => initialCachedFeed.current?.hasMore ?? true);
     const [suggestedUsers, setSuggestedUsers] = useState<User[]>([]);
     const [loadingSuggestions, setLoadingSuggestions] = useState(true);
+    const seenSuggestedIdsRef = useRef<Set<string>>(new Set());
     const [trendingItems, setTrendingItems] = useState<any[]>([]);
     const [loadingTrending, setLoadingTrending] = useState(true);
     const [followStats, setFollowStats] = useState<{ followersCount: number; followingCount: number } | null>(null);
@@ -45,6 +60,51 @@ export const FeedPage: React.FC = () => {
             return false;
         }
     });
+    const [isYearReviewBannerDismissedLocal, setIsYearReviewBannerDismissedLocal] = useState<boolean>(() => {
+        if (!user?.id) return false;
+        try {
+            return localStorage.getItem(getYearReviewLocalStorageKey(user.id, reviewYear)) === 'true';
+        } catch {
+            return false;
+        }
+    });
+
+    useEffect(() => {
+        if (!user?.id) return;
+        try {
+            if (localStorage.getItem(getYearReviewLocalStorageKey(user.id, reviewYear)) === 'true') {
+                setIsYearReviewBannerDismissedLocal(true);
+            }
+        } catch {}
+    }, [user?.id, reviewYear]);
+
+    const persistYearReviewBannerDismissal = useCallback(() => {
+        if (!user?.id) return;
+        setIsYearReviewBannerDismissedLocal(true);
+        markYearReviewBannerDismissedLocally(user.id, reviewYear);
+        updateUser({
+            ...user,
+            preferences: {
+                ...(user.preferences || {}),
+                dismissedAnnouncements: {
+                    ...(user.preferences?.dismissedAnnouncements || {}),
+                    [yearReviewKey]: true,
+                },
+            },
+        });
+        userService.dismissAnnouncement(yearReviewKey).catch(() => {});
+    }, [user, reviewYear, yearReviewKey, updateUser]);
+
+    const handleOpenYearReviewFromBanner = useCallback(() => {
+        persistYearReviewBannerDismissal();
+        navigate(`/watch-hive/year-review?year=${reviewYear}`);
+    }, [persistYearReviewBannerDismissal, navigate, reviewYear]);
+
+    const showYearReviewBanner = Boolean(
+        user?.id &&
+        !isYearReviewBannerDismissedLocal &&
+        !user.preferences?.dismissedAnnouncements?.[yearReviewKey]
+    );
 
     useEffect(() => {
         if (!user?.id || !isOnline) return;
@@ -62,23 +122,36 @@ export const FeedPage: React.FC = () => {
         }
     };
 
-    useEffect(() => {
-        const fetchSuggestions = async () => {
-            if (!isOnline) {
-                setLoadingSuggestions(false);
-                return;
+    const fetchSuggestedUsers = useCallback(async (isRefresh = false) => {
+        if (!isOnline) {
+            setLoadingSuggestions(false);
+            return;
+        }
+        if (isRefresh) setLoadingSuggestions(true);
+        try {
+            const excludeIds = isRefresh ? Array.from(seenSuggestedIdsRef.current) : undefined;
+            const users = await userService.getSuggestedUsers({
+                refresh: isRefresh,
+                excludeIds,
+            });
+            setSuggestedUsers(users);
+            const ids = users.map(u => u.id);
+            const hasUnseen = ids.some(id => !seenSuggestedIdsRef.current.has(id));
+            if (!hasUnseen) {
+                seenSuggestedIdsRef.current = new Set(ids);
+            } else {
+                ids.forEach(id => seenSuggestedIdsRef.current.add(id));
             }
-            try {
-                const users = await userService.getSuggestedUsers();
-                setSuggestedUsers(users);
-            } catch (err) {
-                console.error('Failed to load suggested users', err);
-            } finally {
-                setLoadingSuggestions(false);
-            }
-        };
-        fetchSuggestions();
+        } catch (err) {
+            console.error('Failed to load suggested users', err);
+        } finally {
+            setLoadingSuggestions(false);
+        }
     }, [isOnline]);
+
+    useEffect(() => {
+        fetchSuggestedUsers(false);
+    }, [fetchSuggestedUsers]);
 
     useEffect(() => {
         const fetchTrending = async () => {
@@ -110,14 +183,20 @@ export const FeedPage: React.FC = () => {
         }
     };
 
+    const hasItemsRef = useRef(false);
+    hasItemsRef.current = items.length > 0;
+
+    const handleDismissItem = useCallback((itemId: string) => {
+        dismissEditorialId(itemId);
+        setItems(prev => prev.filter(it => it.id !== itemId));
+    }, []);
+
     const fetchFeed = useCallback(async (pageNum: number) => {
         if (!pageNum) return;
 
-        // If first page, clear items immediately only if retrying or refresh
-        // But better to show loading state above existing items or replace?
-        // Typically pagination appends. First load replaces.
+        const isSilentFirstPageRefresh = pageNum === 1 && hasItemsRef.current;
         if (pageNum === 1) {
-            setLoading(true);
+            if (!isSilentFirstPageRefresh) setLoading(true);
             setError(null);
         } else {
             setLoading(true);
@@ -125,14 +204,16 @@ export const FeedPage: React.FC = () => {
 
         try {
             const res = await feedApi.getFeed(pageNum);
+            const activeDismissed = getDismissedEditorialIds();
+            const visibleItems = res.items.filter(it => !activeDismissed.has(it.id));
 
             if (pageNum === 1) {
-                setItems(res.items);
+                setItems(visibleItems);
                 setInitialLoading(false);
             } else {
                 setItems(prev => {
                     // Deduplicate
-                    const newItems = res.items.filter(newItem =>
+                    const newItems = visibleItems.filter(newItem =>
                         !prev.some(existing => existing.id === newItem.id)
                     );
                     return [...prev, ...newItems];
@@ -143,7 +224,9 @@ export const FeedPage: React.FC = () => {
             setNextPage(res.nextPage);
         } catch (err: any) {
             console.error('Failed to load feed', err);
-            setError('Unable to load your feed at the moment.');
+            if (!isSilentFirstPageRefresh) {
+                setError('Unable to load your feed at the moment.');
+            }
             setInitialLoading(false);
         } finally {
             setLoading(false);
@@ -161,14 +244,19 @@ export const FeedPage: React.FC = () => {
         if (isOnline) {
             fetchFeed(1);
         }
-    }, [fetchFeed, isOnline]);
+    }, [isOnline]); // eslint-disable-line react-hooks/exhaustive-deps
 
     useEffect(() => {
-        const handleEntryCreated = () => {
+        const handleFeedInvalidation = () => {
+            feedApi.invalidateFeedCache();
             fetchFeed(1);
         };
-        window.addEventListener('watchhive:entry-created', handleEntryCreated);
-        return () => window.removeEventListener('watchhive:entry-created', handleEntryCreated);
+        window.addEventListener('watchhive:entry-created', handleFeedInvalidation);
+        window.addEventListener('watchhive:preferences-updated', handleFeedInvalidation);
+        return () => {
+            window.removeEventListener('watchhive:entry-created', handleFeedInvalidation);
+            window.removeEventListener('watchhive:preferences-updated', handleFeedInvalidation);
+        };
     }, [fetchFeed]);
 
     // Handle offline
@@ -192,6 +280,15 @@ export const FeedPage: React.FC = () => {
                 {/* Main Feed Content Area - Centered in the remaining space */}
                 <div className="flex-1 flex justify-center min-w-0">
                     <div className="w-full max-w-[680px] flex flex-col gap-6">
+                        {/* One-Time Start-of-App Year-End Review Banner */}
+                        {showYearReviewBanner && (
+                            <YearReviewAnnouncementBanner
+                                year={reviewYear}
+                                onOpen={handleOpenYearReviewFromBanner}
+                                onDismiss={persistYearReviewBannerDismissal}
+                            />
+                        )}
+
                         {/* SmartSuggest Hero Spark Card */}
                         <SmartSuggestHeroCard />
 
@@ -215,7 +312,11 @@ export const FeedPage: React.FC = () => {
                         {/* Feed Items */}
                         {items.length > 0 ? (
                             items.map((item) => (
-                                <FeedCard key={`${item.type}-${item.id}`} item={item} />
+                                <FeedCard
+                                    key={`${item.type}-${item.id}`}
+                                    item={item}
+                                    onDismiss={item.type !== 'ENTRY' ? handleDismissItem : undefined}
+                                />
                             ))
                         ) : !loading && !initialLoading && !error ? (
                             <EmptyState
@@ -272,11 +373,20 @@ export const FeedPage: React.FC = () => {
 
                         {/* Suggestions Section */}
                         <section className="widget-section">
-                            <div className="widget-header">
+                            <div className="widget-header flex items-center justify-between">
                                 <h3>
                                     <span className="material-symbols-outlined text-primary leading-none">group_add</span>
                                     Who to Follow
                                 </h3>
+                                <button
+                                    type="button"
+                                    onClick={() => fetchSuggestedUsers(true)}
+                                    disabled={loadingSuggestions}
+                                    title="Refresh suggestions"
+                                    className="text-xs font-bold text-slate-400 hover:text-[#ffb700] disabled:opacity-50 transition-colors flex items-center gap-1 cursor-pointer"
+                                >
+                                    <span className={`material-symbols-outlined text-sm ${loadingSuggestions ? 'animate-spin' : ''}`}>refresh</span>
+                                </button>
                             </div>
                             <div className="widget-content widget-content--scrollable">
                                 {loadingSuggestions ? (

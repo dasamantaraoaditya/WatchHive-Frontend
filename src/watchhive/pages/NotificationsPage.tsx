@@ -120,6 +120,17 @@ const NotificationsPage: React.FC = () => {
                     return <>{actor} reviewed <span className="text-[#ffb700] font-black">{content.entryTitle}</span></>;
                 }
                 return <>{actor} finished watching <span className="text-[#ffb700] font-black">{content.entryTitle}</span></>;
+            case 'YEAR_REVIEW':
+                return (
+                    <div className="space-y-1">
+                        <div>
+                            <span className="font-black text-[#2D2926]">{content.title || `Your ${content.year || new Date().getFullYear()} Year-End Review is Ready!`}</span>
+                        </div>
+                        <p className="text-xs text-[#525252] font-semibold">
+                            Tap to view now, or open anytime from <span className="text-[#2D2926] font-black">Profile → Show Your Year-End Review</span>. Swipe to <span className="text-[#2D2926] font-black">Slide 5</span> (or tap Share) to export Story/Post cards or copy your link.
+                        </p>
+                    </div>
+                );
             default:
                 return 'New activity in your network';
         }
@@ -137,11 +148,15 @@ const NotificationsPage: React.FC = () => {
             case 'SUGGESTION': return <span className="material-symbols-outlined text-amber-500 text-xl">auto_awesome</span>;
             case 'FRIEND_STARTED_WATCHING': return <span className="material-symbols-outlined text-cyan-500 text-xl">visibility</span>;
             case 'FRIEND_LOGGED_WATCH': return <span className="material-symbols-outlined text-[#ffb700] text-xl">movie</span>;
+            case 'YEAR_REVIEW': return <span className="material-symbols-outlined text-[#ffb700] text-xl">auto_awesome</span>;
             default: return <span className="material-symbols-outlined text-[#ffb700] text-xl">notifications</span>;
         }
     };
 
     const getLinkData = (n: any) => {
+        if (n.type === 'YEAR_REVIEW') {
+            return { to: n.content?.url || `/watch-hive/year-review?year=${n.content?.year || new Date().getFullYear()}` };
+        }
         if (n.type === 'FOLLOW' || n.type === 'FOLLOW_REQUEST' || n.type === 'FOLLOW_ACCEPT' || n.type === 'FOLLOW_REJECT') {
             return { to: `/watch-hive/profile/${n.content.actorId}` };
         }

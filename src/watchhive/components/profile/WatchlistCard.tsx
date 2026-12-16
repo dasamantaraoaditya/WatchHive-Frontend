@@ -5,6 +5,7 @@ import apiClient from '../../services/api.js';
 import { MovieDetailsModal, Modal, CardDropdownMenu, Avatar } from '../common';
 import { entriesApi } from '../../services/entries.service';
 import { EntryForm } from '../entries/EntryForm';
+import { formatDate } from '../entries/types';
 import './Profile.css';
 import { useCustomAlert } from '../../contexts';
 import { shareCompletedWatch } from '../../utils/shareHelper';
@@ -13,6 +14,7 @@ interface WatchlistCardProps {
     tmdbId: number;
     mediaType?: string;
     readOnly?: boolean;
+    addedAt?: string | null;
     suggestedByUserId?: string | null;
     suggestedByUser?: {
         id: string;
@@ -24,7 +26,7 @@ interface WatchlistCardProps {
 
 const TMDB_IMG = 'https://image.tmdb.org/t/p/w185';
 
-export const WatchlistCard: React.FC<WatchlistCardProps> = ({ tmdbId, mediaType = 'movie', readOnly = false, suggestedByUserId = null, suggestedByUser = null }) => {
+export const WatchlistCard: React.FC<WatchlistCardProps> = ({ tmdbId, mediaType = 'movie', readOnly = false, addedAt = null, suggestedByUserId = null, suggestedByUser = null }) => {
     const navigate = useNavigate();
     const [details, setDetails] = useState<any>(null);
     const [loading, setLoading] = useState(true);
@@ -239,6 +241,10 @@ export const WatchlistCard: React.FC<WatchlistCardProps> = ({ tmdbId, mediaType 
                         </span>
                     </div>
                 )}
+                <div className="text-[10px] text-[#2D2926]/65 font-bold flex items-center gap-1 mt-0.5" title="Added to watchlist">
+                    <span className="material-symbols-outlined text-[12px] text-[#2D2926]/55 shrink-0" aria-hidden="true">bookmark_added</span>
+                    <span className="truncate">{addedAt ? `Added ${formatDate(addedAt)}` : 'In Watchlist'}</span>
+                </div>
                 <div className="watchlist-card__meta text-[11px] font-bold mt-1 text-[#2D2926]/60 flex items-center justify-between w-full">
                     <span>{year || 'Coming Soon'}</span>
                     {rating && (

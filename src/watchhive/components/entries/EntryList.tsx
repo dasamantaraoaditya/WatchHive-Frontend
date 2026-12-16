@@ -14,7 +14,7 @@ import { EntryForm } from './EntryForm';
 import '../profile/Profile.css';
 import { useInfiniteScroll } from '../../hooks/useInfiniteScroll';
 import { motion, AnimatePresence } from 'framer-motion';
-import { TmdbDetails, formatDate } from './types';
+import { TmdbDetails, formatDate, formatLoggedDateTime } from './types';
 import { ExpandedCard } from './ExpandedCard';
 import { useCustomAlert } from '../../contexts';
 import { shareCompletedWatch } from '../../utils/shareHelper';
@@ -222,14 +222,34 @@ export const EntryCard: React.FC<{
                             ) : null}
                         </div>
                     )}
-                    <div className="text-[10px] text-[#2D2926]/40 font-bold mb-1.5 flex items-center justify-between">
-                        <span>{formatDate(entry.watchedAt)}</span>
-                        {entry.watchLocation && (
-                            <span className="flex items-center gap-0.5 px-1.5 py-0.5 bg-[#ffb700]/10 text-[#ffb700] rounded-md font-black uppercase text-[8px] tracking-wider select-none shrink-0 ml-2" title={entry.watchLocation}>
-                                <span className="material-symbols-outlined text-[10px] font-bold">location_on</span>
-                                <span className="truncate max-w-[80px]">{entry.watchLocation}</span>
+                    <div className="flex flex-col gap-0.5 mb-1.5">
+                        <div className="text-[10px] text-[#2D2926]/65 font-bold flex items-center justify-between gap-2">
+                            <span className="flex items-center gap-1 min-w-0">
+                                <span
+                                    className="material-symbols-outlined text-[12px] text-[#2D2926]/55 shrink-0"
+                                    aria-hidden="true"
+                                >
+                                    {entry.isWatching ? 'play_circle' : 'event_available'}
+                                </span>
+                                <span className="truncate">
+                                    {entry.isWatching
+                                        ? (entry.startedAt ? `Started ${formatDate(entry.startedAt)}` : 'Currently Watching')
+                                        : ((entry.completedAt || entry.watchedAt)
+                                            ? `Completed ${formatDate(entry.completedAt || entry.watchedAt)}`
+                                            : 'Watch date not set')}
+                                </span>
                             </span>
-                        )}
+                            {entry.watchLocation && (
+                                <span className="flex items-center gap-0.5 px-1.5 py-0.5 bg-[#ffb700]/10 text-[#2D2926] border border-[#ffb700]/30 rounded-md font-black uppercase text-[8px] tracking-wider select-none shrink-0" title={entry.watchLocation}>
+                                    <span className="material-symbols-outlined text-[10px] font-bold">location_on</span>
+                                    <span className="truncate max-w-[80px]">{entry.watchLocation}</span>
+                                </span>
+                            )}
+                        </div>
+                        <div className="text-[10px] text-[#2D2926]/45 font-semibold flex items-center gap-1" title="Logged date and time">
+                            <span className="material-symbols-outlined text-[11px] opacity-70 shrink-0" aria-hidden="true">schedule</span>
+                            <span className="truncate">Logged {formatLoggedDateTime(entry.loggedAt, entry.createdAt)}</span>
+                        </div>
                     </div>
                     {details?.overview && (
                         <p className="text-[11px] text-[#2D2926]/60 line-clamp-2 leading-relaxed mb-2 mt-0.5">
@@ -299,7 +319,7 @@ export const EntryList: React.FC<EntryListProps> = ({
     const [isLoading, setIsLoading] = useState(true);
     const [error, setError] = useState<string | null>(null);
     const [selectedEntry, setSelectedEntry] = useState<{ entry: Entry, details: TmdbDetails | null } | null>(null);
-    const [sortBy, setSortBy] = useState<'watchedAt' | 'rating' | 'title'>('watchedAt');
+    const [sortBy, setSortBy] = useState<'loggedAt' | 'completedAt' | 'watchedAt' | 'createdAt' | 'rating' | 'title'>('loggedAt');
     const [sortOrder, setSortOrder] = useState<'asc' | 'desc'>('desc');
     const [typeFilter, setTypeFilter] = useState<string | null>(null);
     const [pagination, setPagination] = useState({
@@ -404,8 +424,10 @@ export const EntryList: React.FC<EntryListProps> = ({
                         setSortOrder(newOrder);
                     }}
                     sortOptions={[
-                        { value: 'watchedAt-desc', label: 'Recently Watched' },
-                        { value: 'watchedAt-asc', label: 'Oldest Watched' },
+                        { value: 'loggedAt-desc', label: 'Recently Logged' },
+                        { value: 'loggedAt-asc', label: 'Oldest Logged' },
+                        { value: 'completedAt-desc', label: 'Newly Watched' },
+                        { value: 'completedAt-asc', label: 'Oldest Watched' },
                         { value: 'rating-desc', label: 'Highest Rated' },
                         { value: 'rating-asc', label: 'Lowest Rated' },
                         { value: 'title-asc', label: 'Movie: A-Z' },
@@ -571,8 +593,10 @@ export const EntryList: React.FC<EntryListProps> = ({
                     setSortOrder(newOrder);
                 }}
                 sortOptions={[
-                    { value: 'watchedAt-desc', label: 'Recently Watched' },
-                    { value: 'watchedAt-asc', label: 'Oldest Watched' },
+                    { value: 'loggedAt-desc', label: 'Recently Logged' },
+                    { value: 'loggedAt-asc', label: 'Oldest Logged' },
+                    { value: 'completedAt-desc', label: 'Newly Watched' },
+                    { value: 'completedAt-asc', label: 'Oldest Watched' },
                     { value: 'rating-desc', label: 'Highest Rated' },
                     { value: 'rating-asc', label: 'Lowest Rated' },
                     { value: 'title-asc', label: 'Movie: A-Z' },

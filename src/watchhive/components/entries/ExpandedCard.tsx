@@ -1,7 +1,7 @@
 import React, { useState, useEffect } from 'react';
 import { motion } from 'framer-motion';
 import { Entry } from '../../services/entries.service';
-import { TmdbDetails, formatDate } from './types';
+import { TmdbDetails, formatDate, formatLoggedDateTime } from './types';
 import { Avatar } from '../common/Avatar';
 
 export interface ExpandedCardProps {
@@ -151,8 +151,20 @@ export const ExpandedCard: React.FC<ExpandedCardProps> = ({ entry, details, onCl
                         <span className="text-[#2D2926] text-2xl font-black">{entry.rating ? `⭐ ${Number(entry.rating).toFixed(1)}` : '-'}</span>
                     </div>
                     <div className="flex flex-col gap-1 p-5 rounded-3xl bg-white border border-[#ffb700]/20 shadow-sm hover:shadow-md transition-shadow">
-                        <span className="text-[#2D2926]/50 text-[10px] font-bold uppercase tracking-widest">Watched On</span>
-                        <span className="text-[#2D2926] text-sm font-bold mt-1 tracking-wide">{formatDate(entry.watchedAt)}</span>
+                        <span className="text-[#2D2926]/50 text-[10px] font-bold uppercase tracking-widest">
+                            {entry.isWatching ? 'Started On' : 'Watched On'}
+                        </span>
+                        <span className="text-[#2D2926] text-sm font-bold mt-1 tracking-wide">
+                            {entry.isWatching
+                                ? formatDate(entry.startedAt, 'In progress')
+                                : formatDate(entry.watchedAt, 'Date not set')}
+                        </span>
+                    </div>
+                    <div className="flex flex-col gap-1 p-5 rounded-3xl bg-white border border-[#ffb700]/20 shadow-sm hover:shadow-md transition-shadow">
+                        <span className="text-[#2D2926]/50 text-[10px] font-bold uppercase tracking-widest">Logged On</span>
+                        <span className="text-[#2D2926] text-sm font-bold mt-1 tracking-wide">
+                            {formatLoggedDateTime(entry.loggedAt, entry.createdAt)}
+                        </span>
                     </div>
                     <div className="flex flex-col gap-1 p-5 rounded-3xl bg-white border border-[#ffb700]/20 shadow-sm hover:shadow-md transition-shadow">
                         <span className="text-[#2D2926]/50 text-[10px] font-bold uppercase tracking-widest">TMDB Score</span>

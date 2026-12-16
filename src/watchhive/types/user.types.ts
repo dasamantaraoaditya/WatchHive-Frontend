@@ -22,6 +22,7 @@ export interface User {
         genres?: string[];
         genreIds?: number[];
         streamingPlatforms?: string[];
+        dismissedAnnouncements?: Record<string, boolean>;
     };
     hasCompletedOnboarding?: boolean;
     watchStreak?: number;

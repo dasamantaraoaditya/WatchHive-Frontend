@@ -15,11 +15,13 @@ import { PageLayout } from '../components/layout';
 import { formatUserFriendlyError } from '../utils/errorHandler';
 import { resolveAvatarUrl } from '../components/common/Avatar';
 import { AvatarLightboxModal, BadgeModal, StreakBadge, RankingsSkeleton } from '../components/common';
+import { ShareRankingModal } from '../components/stacks/ShareRankingModal';
 
 export const UserProfilePage: React.FC = () => {
     const { id } = useParams<{ id: string }>();
     const [searchParams, setSearchParams] = useSearchParams();
     const tabFromUrl = searchParams.get('tab') as 'entries' | 'watching' | 'watchlist' | 'rankings' | null;
+    const stackIdFromUrl = searchParams.get('stackId');
 
     const { user: currentUser } = useAuth();
     const { setPageTitle, setPageIcon } = useUI();
@@ -57,6 +59,7 @@ export const UserProfilePage: React.FC = () => {
 
     const [userRankings, setUserRankings] = useState<List[] | null>(null);
     const [isRankingsLoading, setIsRankingsLoading] = useState(false);
+    const [shareStackTarget, setShareStackTarget] = useState<List | null>(null);
     const [avatarError, setAvatarError] = useState(false);
     const [isAvatarModalOpen, setIsAvatarModalOpen] = useState(false);
 
@@ -146,6 +149,18 @@ export const UserProfilePage: React.FC = () => {
             fetchRankings();
         }
     }, [activeTab, id, profileUser?.id, userRankings]);
+
+    // Scroll to shared stack card when deep-linked via ?tab=rankings&stackId=...
+    useEffect(() => {
+        if (activeTab === 'rankings' && stackIdFromUrl && userRankings && userRankings.length > 0) {
+            const el = document.getElementById(`ranking-stack-${stackIdFromUrl}`);
+            if (el) {
+                setTimeout(() => {
+                    el.scrollIntoView({ behavior: 'smooth', block: 'center' });
+                }, 150);
+            }
+        }
+    }, [activeTab, stackIdFromUrl, userRankings]);
 
     const handleFollowToggle = async () => {
         if (!profileUser) return;
@@ -618,13 +633,34 @@ export const UserProfilePage: React.FC = () => {
                                         </div>
                                     ) : (
                                         <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
-                                            {userRankings.map(stack => (
-                                                <div key={stack.id} className="bg-white border border-black/5 rounded-3xl p-6 shadow-sm hover:shadow-md transition-shadow">
-                                                    <div className="flex items-center justify-between mb-3">
-                                                        <h4 className="text-lg font-black text-[#2D2926]">{stack.name}</h4>
-                                                        <span className="px-3 py-1 bg-[#ffb700]/10 text-[#ffb700] rounded-full text-[10px] font-black uppercase tracking-wider">
-                                                            {stack.items?.length || 0} Items
-                                                        </span>
+                                            {userRankings.map(stack => {
+                                                const isHighlighted = Boolean(stackIdFromUrl && stack.id === stackIdFromUrl);
+                                                return (
+                                                <div
+                                                    key={stack.id}
+                                                    id={`ranking-stack-${stack.id}`}
+                                                    className={`bg-white rounded-3xl p-6 shadow-sm hover:shadow-md transition-all ${
+                                                        isHighlighted
+                                                            ? 'border-2 border-[#FFB700] ring-4 ring-[#FFB700]/20'
+                                                            : 'border border-black/5'
+                                                    }`}
+                                                >
+                                                    <div className="flex items-center justify-between gap-2 mb-3">
+                                                        <h4 className="text-lg font-black text-[#2D2926] truncate">{stack.name}</h4>
+                                                        <div className="flex items-center gap-2 shrink-0">
+                                                            <span className="px-3 py-1 bg-[#ffb700]/15 text-[#995700] rounded-full text-[10px] font-black uppercase tracking-wider">
+                                                                {stack.items?.length || 0} Items
+                                                            </span>
+                                                            <button
+                                                                type="button"
+                                                                onClick={() => setShareStackTarget(stack)}
+                                                                className="w-8 h-8 rounded-xl bg-[#FFB700]/15 hover:bg-[#FFB700] text-[#262626] flex items-center justify-center transition-colors cursor-pointer"
+                                                                title={`Share "${stack.name}" leaderboard`}
+                                                                aria-label={`Share ${stack.name}`}
+                                                            >
+                                                                <span className="material-symbols-outlined text-[16px]">share</span>
+                                                            </button>
+                                                        </div>
                                                     </div>
                                                     {stack.description && (
                                                         <p className="text-xs text-slate-500 font-medium mb-4 line-clamp-2">{stack.description}</p>
@@ -692,7 +728,8 @@ export const UserProfilePage: React.FC = () => {
                                                         })}
                                                     </div>
                                                 </div>
-                                            ))}
+                                            );
+                                            })}
                                         </div>
                                     )}
                                 </>
@@ -752,6 +789,20 @@ export const UserProfilePage: React.FC = () => {
                         onClose={() => setIsSuggestModalOpen(false)}
                         onSuccess={() => {
                             console.log('Suggestion sent successfully!');
+                        }}
+                    />
+                )}
+                {profileUser && shareStackTarget && (
+                    <ShareRankingModal
+                        isOpen={Boolean(shareStackTarget)}
+                        onClose={() => setShareStackTarget(null)}
+                        stack={shareStackTarget}
+                        items={shareStackTarget.items || []}
+                        owner={{
+                            id: profileUser.id,
+                            username: profileUser.username,
+                            displayName: profileUser.displayName,
+                            profilePictureUrl: profileUser.profilePictureUrl,
                         }}
                     />
                 )}

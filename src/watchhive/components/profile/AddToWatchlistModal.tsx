@@ -1,6 +1,6 @@
 import React, { useState, useEffect, useRef, useCallback } from 'react';
 import { useNavigate } from 'react-router-dom';
-import { Modal, Avatar, BeeLoader, ModalBeeOverlay } from '../common';
+import { Modal, Avatar, BeeLoader, ModalBeeOverlay, DropdownHeader } from '../common';
 import { userService } from '../../services/userService';
 import { useAuth } from '../../contexts/AuthContext';
 import { User } from '../../types';
@@ -297,21 +297,10 @@ export const AddToWatchlistModal: React.FC<AddToWatchlistModalProps> = ({
                             {/* Dropdown Results */}
                             {showUserDropdown && (
                                 <div className="absolute left-0 right-0 top-full mt-1.5 bg-white border border-slate-200 rounded-2xl shadow-xl z-50 max-h-56 overflow-y-auto p-1.5 flex flex-col gap-1 animate-fade-in">
-                                    {/* Header with Close Button */}
-                                    <div className="flex items-center justify-between px-2.5 py-1 border-b border-slate-100 mb-0.5">
-                                        <span className="text-[10px] font-black uppercase tracking-wider text-slate-400">
-                                            Suggested by
-                                        </span>
-                                        <button
-                                            type="button"
-                                            onClick={() => setShowUserDropdown(false)}
-                                            className="w-5 h-5 flex items-center justify-center rounded-full hover:bg-slate-100 text-slate-400 hover:text-[#2D2926] transition-colors text-xs cursor-pointer font-bold"
-                                            title="Close list"
-                                            aria-label="Close list"
-                                        >
-                                            ✕
-                                        </button>
-                                    </div>
+                                    <DropdownHeader
+                                        label="Suggested by"
+                                        onClose={() => setShowUserDropdown(false)}
+                                    />
 
                                     {isLoadingUsers ? (
                                         <div className="p-3 text-center text-xs text-slate-400 font-bold flex items-center justify-center gap-2">

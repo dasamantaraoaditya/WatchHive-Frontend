@@ -13,12 +13,14 @@ export interface ListItem {
     suggestedByUser?: SuggestedUser | null;
     addedAt: string;
     // Metadata from entries (if joined)
-    localRating?: string;
+    localRating?: string | number | null;
     localReview?: string;
     tags?: string[];
+    genres?: string[];
     watchedAt?: string;
     title?: string;
     posterPath?: string | null;
+    backdropPath?: string | null;
     releaseDate?: string | null;
     voteAverage?: number | null;
 }
@@ -39,6 +41,17 @@ export interface List {
 export interface RankedListResponse {
     list: List;
     items: ListItem[];
+}
+
+export interface PublicStackResponse {
+    list: List;
+    items: ListItem[];
+    owner: {
+        id: string;
+        username: string;
+        displayName?: string | null;
+        profilePictureUrl?: string | null;
+    };
 }
 
 export const listsApi = {
@@ -94,7 +107,11 @@ export const listsApi = {
 
     getUserRankings: async (userId: string): Promise<List[]> => {
         return await apiClient.get<List[]>(`/lists/user/${userId}/rankings`);
-    }
+    },
+
+    getPublicStack: async (listId: string): Promise<PublicStackResponse> => {
+        return await apiClient.get<PublicStackResponse>(`/lists/${listId}/public`);
+    },
 };
 
 export default listsApi;

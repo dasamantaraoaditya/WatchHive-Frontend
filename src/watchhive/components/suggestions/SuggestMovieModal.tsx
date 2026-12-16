@@ -5,7 +5,7 @@ import { suggestionsApi } from '../../services/suggestions.service';
 import apiClient from '../../services/api.js';
 import userService from '../../services/userService';
 import { useAuth } from '../../contexts/AuthContext';
-import { BeeLoader, ModalBeeOverlay } from '../common';
+import { BeeLoader, ModalBeeOverlay, DropdownHeader } from '../common';
 import { User } from '../../types';
 
 interface SuggestMovieModalProps {
@@ -54,6 +54,7 @@ export const SuggestMovieModal: React.FC<SuggestMovieModalProps> = ({
     const [searchQuery, setSearchQuery] = useState('');
     const [searchResults, setSearchResults] = useState<TmdbResult[]>([]);
     const [isSearching, setIsSearching] = useState(false);
+    const [showSearchResults, setShowSearchResults] = useState(false);
     const [selectedMovie, setSelectedMovie] = useState<TmdbResult | null>(() => {
         if (initialMovie) {
             return {
@@ -155,6 +156,7 @@ export const SuggestMovieModal: React.FC<SuggestMovieModalProps> = ({
     const doSearch = useCallback(async (q: string) => {
         if (q.length < 2) {
             setSearchResults([]);
+            setShowSearchResults(false);
             return;
         }
         setIsSearching(true);
@@ -164,8 +166,10 @@ export const SuggestMovieModal: React.FC<SuggestMovieModalProps> = ({
                 .filter((r: any) => r.media_type === 'movie' || r.media_type === 'tv')
                 .slice(0, 5);
             setSearchResults(results);
+            setShowSearchResults(results.length > 0);
         } catch {
             setSearchResults([]);
+            setShowSearchResults(false);
         } finally {
             setIsSearching(false);
         }
@@ -282,24 +286,46 @@ export const SuggestMovieModal: React.FC<SuggestMovieModalProps> = ({
                                 <input
                                     type="text"
                                     value={searchQuery}
+                                    onFocus={() => searchResults.length > 0 && setShowSearchResults(true)}
                                     onChange={handleSearchChange}
                                     autoFocus
-                                    className="w-full pl-11 pr-4 py-3.5 bg-[#FFF9F0]/60 border-2 border-[#ffb700]/15 rounded-2xl outline-none focus:border-[#ffb700] focus:ring-4 focus:ring-[#ffb700]/10 transition-all font-bold text-xs sm:text-sm text-[#2D2926]"
+                                    className="w-full pl-11 pr-10 py-3.5 bg-[#FFF9F0]/60 border-2 border-[#ffb700]/15 rounded-2xl outline-none focus:border-[#ffb700] focus:ring-4 focus:ring-[#ffb700]/10 transition-all font-bold text-xs sm:text-sm text-[#2D2926]"
                                     placeholder="Search Inception, Breaking Bad..."
                                 />
-                                {isSearching && (
+                                {isSearching ? (
                                     <div className="absolute right-4 top-1/2 -translate-y-1/2">
                                         <BeeLoader size="small" message="" className="py-0" />
                                     </div>
-                                )}
+                                ) : searchQuery ? (
+                                    <button
+                                        type="button"
+                                        onClick={() => {
+                                            setSearchQuery('');
+                                            setSearchResults([]);
+                                            setShowSearchResults(false);
+                                        }}
+                                        className="absolute right-3.5 top-1/2 -translate-y-1/2 w-5 h-5 flex items-center justify-center rounded-full text-slate-400 hover:text-[#2D2926] hover:bg-slate-200/50 text-xs transition-colors cursor-pointer"
+                                        title="Clear search"
+                                        aria-label="Clear search"
+                                    >
+                                        ✕
+                                    </button>
+                                ) : null}
                             </div>
 
-                            {searchResults.length > 0 && (
-                                <div className="mt-1 flex flex-col gap-2 max-h-56 overflow-y-auto pr-1">
+                            {showSearchResults && searchResults.length > 0 && (
+                                <div className="mt-1 bg-white border border-slate-200 rounded-2xl p-1.5 flex flex-col gap-1 max-h-64 overflow-y-auto shadow-sm">
+                                    <DropdownHeader
+                                        label="Search Results"
+                                        onClose={() => setShowSearchResults(false)}
+                                    />
                                     {searchResults.map(r => (
                                         <button
                                             key={r.id}
-                                            onClick={() => setSelectedMovie(r)}
+                                            onClick={() => {
+                                                setSelectedMovie(r);
+                                                setShowSearchResults(false);
+                                            }}
                                             className="flex items-center gap-3.5 p-2.5 hover:bg-[#FFF9F0] rounded-2xl border border-transparent hover:border-[#ffb700]/20 transition-all text-left group cursor-pointer"
                                         >
                                             {r.poster_path ? (

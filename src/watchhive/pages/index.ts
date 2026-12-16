@@ -9,6 +9,7 @@ export { UserProfilePage } from './UserProfilePage';
 export { MindLensPage } from './MindLensPage';
 export { default as NotificationsPage } from './NotificationsPage';
 export { CinematicStacksPage } from './CinematicStacksPage';
+export { SharedRankingPage } from './SharedRankingPage';
 export { PrivacyPolicyPage } from './PrivacyPolicyPage';
 export { ForgotPasswordPage } from './ForgotPasswordPage';
 export { ResetPasswordPage } from './ResetPasswordPage';
@@ -17,4 +18,5 @@ export { MovieDetailsPage } from './MovieDetailsPage';
 export { WatchHistoryComparePage } from './WatchHistoryComparePage';
 export { SupportPage } from './SupportPage';
 export { TermsOfServicePage } from './TermsOfServicePage';
+export { YearReviewPage } from './YearReviewPage';
 

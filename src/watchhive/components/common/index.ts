@@ -26,3 +26,4 @@ export * from './AvatarLightboxModal';
 export * from './SupportModal';
 export * from './WHRatingPicker';
 export * from './ErrorBoundary';
+export * from './DropdownHeader';

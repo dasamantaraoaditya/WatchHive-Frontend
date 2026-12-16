@@ -17,17 +17,21 @@ import './Feed.css';
 
 interface FeedCardProps {
     item: FeedItem;
+    onDismiss?: (itemId: string) => void;
 }
 
 const TMDB_POSTER_IMG = 'https://image.tmdb.org/t/p/w500';
 const TMDB_BACKDROP_IMG = 'https://image.tmdb.org/t/p/w780';
 
-export const FeedCard: React.FC<FeedCardProps> = ({ item }) => {
+export const FeedCard: React.FC<FeedCardProps> = ({ item, onDismiss }) => {
     const navigate = useNavigate();
     const { user: currentUser } = useAuth();
+    const isNews = item.type === 'NEWS';
     const isSuggestion = item.type === 'SUGGESTION';
-    const entryData = isSuggestion ? null : item.data;
-    const targetTmdbId = isSuggestion ? item.data.id : entryData?.tmdbId;
+    const isEditorial = isNews || isSuggestion;
+    const newsMeta = isNews ? item.newsMeta : undefined;
+    const entryData = isEditorial ? null : item.data;
+    const targetTmdbId = isEditorial ? (item.data?.tmdbId || item.data?.id) : entryData?.tmdbId;
 
     // State for interactions
     const [isLiked, setIsLiked] = useState<boolean>(entryData?.isLiked || false);
@@ -41,9 +45,10 @@ export const FeedCard: React.FC<FeedCardProps> = ({ item }) => {
     const [showLogModal, setShowLogModal] = useState<boolean>(false);
     const [showSuggestModal, setShowSuggestModal] = useState<boolean>(false);
 
-    const shouldFetchDetails = !isSuggestion;
+    // Editorial cards already include rich metadata & imagery from the backend cache; skip duplicate TMDb calls
+    const shouldFetchDetails = !isEditorial;
     const fetchTmdbId = shouldFetchDetails ? targetTmdbId : null;
-    const mediaTypeFallback = (item.data as any)?.media_type?.toUpperCase() === 'TV' ? 'TV_SHOW' : 'MOVIE';
+    const mediaTypeFallback = ((item.data as any)?.media_type?.toUpperCase() === 'TV' || newsMeta?.mediaType === 'tv') ? 'TV_SHOW' : 'MOVIE';
     const normMediaType = (() => {
         const rawType = entryData?.type || mediaTypeFallback;
         if (!rawType) return 'movie';
@@ -52,7 +57,7 @@ export const FeedCard: React.FC<FeedCardProps> = ({ item }) => {
         return 'movie';
     })() as 'movie' | 'tv';
     const { details } = useTmdbDetails(fetchTmdbId as number, entryData?.type || mediaTypeFallback);
-    const rawTitle = isSuggestion ? (item.data.title || item.data.name) : entryData.title;
+    const rawTitle = isEditorial ? (item.data.title || item.data.name) : entryData.title;
     const isGenericTitle = !rawTitle ||
         rawTitle.toLowerCase() === 'this title' ||
         rawTitle.toLowerCase() === 'untitled' ||
@@ -63,43 +68,49 @@ export const FeedCard: React.FC<FeedCardProps> = ({ item }) => {
         : (details?.name || details?.title || details?.original_name || details?.original_title || rawTitle || 'Untitled');
 
     // Choose cinematic landscape backdrop if available; otherwise fallback to poster
-    const backdropPathRaw = isSuggestion ? item.data.backdrop_path : details?.backdrop_path;
-    const posterPathRaw = isSuggestion ? item.data.poster_path : details?.poster_path;
+    const backdropPathRaw = isEditorial ? item.data.backdrop_path : details?.backdrop_path;
+    const posterPathRaw = isEditorial ? item.data.poster_path : details?.poster_path;
 
     const posterUrl = backdropPathRaw
         ? `${TMDB_BACKDROP_IMG}${backdropPathRaw}`
         : (posterPathRaw ? `${TMDB_POSTER_IMG}${posterPathRaw}` : null);
 
-    const username = isSuggestion ? 'WatchersHive' : (entryData?.user?.username || 'User');
-    const displayName = isSuggestion ? 'WatchersHive' : (entryData?.user?.displayName || username);
-    const userId = !isSuggestion ? (entryData?.user?.id || entryData?.userId) : null;
+    const username = isNews ? 'WatchersHive News' : (isSuggestion ? 'WatchersHive' : (entryData?.user?.username || 'User'));
+    const displayName = isNews ? 'WatchersHive News' : (isSuggestion ? 'WatchersHive' : (entryData?.user?.displayName || username));
+    const userId = !isEditorial ? (entryData?.user?.id || entryData?.userId) : null;
 
     // Support both profilePictureUrl and avatarUrl (defensive)
     const userAvatar = entryData?.user?.profilePictureUrl || entryData?.user?.avatarUrl;
 
-    const avatarUrl = isSuggestion
-        ? null // Suggestions don't have user avatars
+    const avatarUrl = isEditorial
+        ? null // Editorial cards use WatchersHive emblem
         : (userAvatar || undefined);
 
-    // Determine prefilled suggestor for quick log
+    // Determine prefilled suggestor for quick log (only for friend entries, never editorial cards)
     const isOwnPost = Boolean(currentUser?.id && userId === currentUser.id);
-    const prefilledSuggestor = entryData?.suggestedByUser
-        ? entryData.suggestedByUser
-        : (!isOwnPost && userId && username ? {
-            id: userId,
-            username,
-            displayName,
-            profilePictureUrl: avatarUrl || null,
-        } : null);
+    const prefilledSuggestor = !isEditorial
+        ? (entryData?.suggestedByUser
+            ? entryData.suggestedByUser
+            : (!isOwnPost && userId && username ? {
+                id: userId,
+                username,
+                displayName,
+                profilePictureUrl: avatarUrl || null,
+            } : null))
+        : null;
     const prefilledSuggestorId = prefilledSuggestor?.id || null;
 
-    const rating = isSuggestion ? item.data.vote_average : entryData?.rating;
-    const review = !isSuggestion ? entryData?.review : (item.data.overview ? item.data.overview.slice(0, 150) + '...' : '');
+    const rating = isEditorial ? item.data.vote_average : entryData?.rating;
+    const review = isNews
+        ? (newsMeta?.summary || item.data?.overview || '')
+        : (!isSuggestion
+            ? entryData?.review
+            : (item.data.overview ? item.data.overview.slice(0, 150) + '...' : ''));
 
-    // Format timestamp cleanly: "Mar 20, 2026 at 2:30 PM" or "Jan 1, 2025" for date-only, guarding against future skew
+    // Format timestamp cleanly using loggedAt (fallback to item.timestamp/completedAt/createdAt)
     const isCompletedWatching = !entryData?.isWatching && entryData?.completedAt && (entryData?.startedAt || (entryData?.createdAt && new Date(entryData.completedAt).getTime() - new Date(entryData.createdAt).getTime() > 2000));
-    const displayTimestamp = entryData?.watchedAt || item.timestamp || (isCompletedWatching ? entryData?.completedAt : entryData?.createdAt);
-    const timestamp = !isSuggestion && displayTimestamp
+    const displayTimestamp = entryData?.loggedAt || item.timestamp || (isCompletedWatching ? entryData?.completedAt : entryData?.createdAt);
+    const timestamp = !isEditorial && displayTimestamp
         ? (() => {
             const now = new Date();
             const rawDate = new Date(displayTimestamp);
@@ -157,14 +168,18 @@ export const FeedCard: React.FC<FeedCardProps> = ({ item }) => {
         }
 
         const shareTitle = 'WatchersHive';
-        const shareText = isSuggestion
-            ? `Check out this recommendation for "${title}" on WatchersHive! ✨`
-            : `Check out ${displayName}'s ${actionText} for "${title}" on WatchersHive! ✨`;
+        const shareText = isNews
+            ? `${newsMeta?.headline || title} — Check this update on WatchersHive! 🗞️`
+            : isSuggestion
+                ? `Check out this recommendation for "${title}" on WatchersHive! ✨`
+                : `Check out ${displayName}'s ${actionText} for "${title}" on WatchersHive! ✨`;
 
-        // Use user's profile as the target link if it's an entry
+        // Use user's profile or title detail page as the target link
         const shareUrl = userId
             ? `${window.location.origin}/watch-hive/profile/${userId}`
-            : window.location.origin;
+            : (targetTmdbId
+                ? `${window.location.origin}/watch-hive/details/${normMediaType}/${targetTmdbId}`
+                : window.location.origin);
 
         if (navigator.share) {
             try {
@@ -190,6 +205,7 @@ export const FeedCard: React.FC<FeedCardProps> = ({ item }) => {
     };
 
     const actionText = (() => {
+        if (isNews) return 'shares an update on';
         if (isSuggestion) return 'recommends';
         if (!entryData) return 'watched';
 
@@ -213,16 +229,38 @@ export const FeedCard: React.FC<FeedCardProps> = ({ item }) => {
     if (genreText) metaItems.push(genreText);
     if (runtime) metaItems.push(`${runtime}m`);
     const metadataString = metaItems.join(' • ');
+    const displaySeason = entryData?.currentSeason || newsMeta?.seasonNumber || null;
 
     return (
         <>
-            <div className={`feed-card glass group ${isSuggestion ? 'feed-card--suggestion' : ''}`}>
-                {/* Suggestion Reason Badge */}
+            <div className={`feed-card glass group ${isNews ? 'feed-card--news' : (isSuggestion ? 'feed-card--suggestion' : '')}`}>
+                {/* Editorial Reason / News Pill Badge (Golden Contrast Rule: dark text on #FFB700) */}
+                {isNews && (
+                    <div className="absolute -top-3 left-6 bg-[#FFB700] text-[#2D2926] text-xs font-extrabold px-3 py-1 rounded-full border border-[#E59700]/40 shadow-sm z-10 flex items-center gap-1.5 max-w-[82%] truncate">
+                        <span className="truncate">{newsMeta?.badgeLabel || item.reason || '🗞️ LATEST NEWS'}</span>
+                        {newsMeta?.preferenceTag && (
+                            <span className="hidden sm:inline-block px-1.5 py-0.5 rounded-full bg-[#2D2926]/10 text-[#2D2926] text-[10px] font-bold truncate">
+                                {newsMeta.preferenceTag}
+                            </span>
+                        )}
+                    </div>
+                )}
                 {isSuggestion && (
-                    <div className="absolute -top-3 left-6 bg-primary text-background-dark text-xs font-bold px-3 py-1 rounded-full border border-primary/20 shadow-sm z-10 flex items-center gap-1.5 max-w-[90%] truncate">
+                    <div className="absolute -top-3 left-6 bg-primary text-[#2D2926] text-xs font-bold px-3 py-1 rounded-full border border-primary/20 shadow-sm z-10 flex items-center gap-1.5 max-w-[82%] truncate">
                         <span>✨</span>
                         <span className="truncate">{item.reason || 'Recommended for You'}</span>
                     </div>
+                )}
+                {isEditorial && onDismiss && (
+                    <button
+                        type="button"
+                        onClick={() => onDismiss(item.id)}
+                        title="Dismiss"
+                        aria-label="Dismiss card"
+                        className="absolute top-3 right-3 w-7 h-7 rounded-full bg-white/80 hover:bg-[#FFF3E0] text-[#2D2926]/60 hover:text-[#2D2926] flex items-center justify-center transition-colors z-10 cursor-pointer border border-[#E5E5E5]"
+                    >
+                        <span className="material-symbols-outlined text-[16px]">close</span>
+                    </button>
                 )}
 
                 {/* Header: Avatar, Name & Action */}
@@ -230,19 +268,19 @@ export const FeedCard: React.FC<FeedCardProps> = ({ item }) => {
                     <div className="feed-card-avatar-wrapper ring-2 ring-primary ring-offset-4 ring-offset-background-dark">
                         <Link to={userId ? `/watch-hive/profile/${userId}` : '/watch-hive'}>
                             <Avatar
-                                src={isSuggestion ? whLogo : avatarUrl}
-                                name={isSuggestion ? 'WatchersHive' : username}
+                                src={isEditorial ? whLogo : avatarUrl}
+                                name={isEditorial ? 'WatchersHive' : username}
                                 size="fluid"
                                 showBorder={false}
                             />
                         </Link>
                     </div>
 
-                    <div className="feed-card-header-info flex-1 min-w-0 pr-2">
+                    <div className="feed-card-header-info flex-1 min-w-0 pr-6">
                         <div className="flex flex-col md:flex-row md:items-start md:justify-between w-full gap-2">
                             <div className="flex flex-col min-w-[0] pr-2">
                                 <p className="feed-card-header-text leading-snug">
-                                    {isSuggestion ? (
+                                    {isEditorial ? (
                                         <span className="font-bold text-[#2D2926]">{displayName}</span>
                                     ) : (
                                         <Link to={`/watch-hive/profile/${userId}`} className="font-bold text-[#2D2926] hover:text-[#ffb700] transition-colors">
@@ -259,9 +297,14 @@ export const FeedCard: React.FC<FeedCardProps> = ({ item }) => {
                                     >
                                         {title}
                                     </button>
-                                    {entryData?.currentSeason && (
-                                        <span className="ml-1.5 inline-flex items-center px-1.5 py-0.5 rounded-md bg-[#ffb700]/20 text-[#2D2926] font-black text-[9px] uppercase tracking-wider align-middle">
-                                            Season {entryData.currentSeason}
+                                    {displaySeason && (
+                                        <span className="ml-1.5 inline-flex items-center px-1.5 py-0.5 rounded-md bg-[#ffb700]/25 text-[#2D2926] font-black text-[9px] uppercase tracking-wider align-middle">
+                                            Season {displaySeason}
+                                        </span>
+                                    )}
+                                    {isNews && newsMeta?.episodeNumber && (
+                                        <span className="ml-1 inline-flex items-center px-1.5 py-0.5 rounded-md bg-[#FFF3E0] border border-[#FFB700]/40 text-[#2D2926] font-black text-[9px] uppercase tracking-wider align-middle">
+                                            Ep {newsMeta.episodeNumber}
                                         </span>
                                     )}
                                 </p>
@@ -364,27 +407,55 @@ export const FeedCard: React.FC<FeedCardProps> = ({ item }) => {
                 )}
 
                 {/* Refined Timestamp Placement: Right-aligned below the image */}
-                {!isSuggestion && (
+                {!isEditorial && (
                     <div className="feed-card-timestamp-footer">
                         <span className="material-symbols-outlined text-[12px] opacity-40">
                             {entryData?.isWatching ? 'play_arrow' : (entryData?.startedAt ? 'check_circle' : 'schedule')}
                         </span>
                         <span className="timestamp-label">
-                            {entryData?.isWatching ? 'Started' : (entryData?.startedAt ? 'Completed' : 'Seen')}
+                            {entryData?.isWatching ? 'Started' : 'Logged'}
                         </span>
                         <span className="timestamp-value">{timestamp}</span>
+                        {!entryData?.isWatching && entryData?.watchedAt && (
+                            <span className="text-[10px] text-[#2D2926]/50 font-semibold ml-1.5">
+                                • Watched {new Date(entryData.watchedAt).toLocaleDateString(undefined, { month: 'short', day: 'numeric', year: 'numeric' })}
+                            </span>
+                        )}
                     </div>
                 )}
 
-                {/* Review / MindLens Insight Section */}
-                {review && (
+                {/* News Headline / Review / MindLens Insight Section */}
+                {(isNews ? (newsMeta?.headline || review) : review) && (
                     <div className="feed-card-insight-box">
-                        <span className="material-symbols-outlined text-primary text-xl mt-0.5">psychology</span>
-                        <div>
-                            <p className="insight-title">
-                                {isSuggestion ? 'Why you might like this' : (entryData?.review ? 'Review' : 'MindLens Insight')}
-                            </p>
-                            <p className="insight-text">"{review}"</p>
+                        <span className="material-symbols-outlined text-[#E59700] text-xl mt-0.5">
+                            {isNews ? 'newspaper' : 'psychology'}
+                        </span>
+                        <div className="min-w-0 flex-1">
+                            {isNews ? (
+                                <>
+                                    <p className="insight-title flex flex-wrap items-center gap-2">
+                                        <span>{newsMeta?.sourceLabel || 'Latest Update'}</span>
+                                        {newsMeta?.releaseDate && (
+                                            <span className="text-[11px] font-bold px-2 py-0.5 rounded-full bg-[#FFB700]/25 text-[#2D2926]">
+                                                {newsMeta.releaseDate}
+                                            </span>
+                                        )}
+                                    </p>
+                                    {newsMeta?.headline && (
+                                        <p className="font-bold text-sm text-[#2D2926] mb-1 leading-snug">
+                                            {newsMeta.headline}
+                                        </p>
+                                    )}
+                                    {review && <p className="insight-text">{review}</p>}
+                                </>
+                            ) : (
+                                <>
+                                    <p className="insight-title">
+                                        {isSuggestion ? 'Why you might like this' : (entryData?.review ? 'Review' : 'MindLens Insight')}
+                                    </p>
+                                    <p className="insight-text">"{review}"</p>
+                                </>
+                            )}
                         </div>
                     </div>
                 )}
@@ -394,7 +465,7 @@ export const FeedCard: React.FC<FeedCardProps> = ({ item }) => {
                 {/* Actions Bar */}
                 <div className="feed-card-actions-bar flex flex-wrap items-center justify-between gap-y-3 gap-x-2">
                     <div className="flex gap-4 sm:gap-6 items-center">
-                        {!isSuggestion && (
+                        {!isEditorial && (
                             <>
                                 <div
                                     className={`action-btn inline-flex items-center gap-1.5 cursor-pointer select-none ${
@@ -441,6 +512,16 @@ export const FeedCard: React.FC<FeedCardProps> = ({ item }) => {
                                     <span className="text-sm font-medium">{commentCount}</span>
                                 </button>
                             </>
+                        )}
+                        {isNews && targetTmdbId && (
+                            <button
+                                type="button"
+                                onClick={() => navigate(`/watch-hive/details/${normMediaType}/${targetTmdbId}`, { state: { from: window.location.pathname + window.location.search } })}
+                                className="action-btn text-[#2D2926] hover:text-[#E59700] cursor-pointer"
+                            >
+                                <span className="material-symbols-outlined text-[19px]">open_in_new</span>
+                                <span className="text-sm font-semibold">View Details</span>
+                            </button>
                         )}
                         {isSuggestion && (
                             <button className="action-btn">
@@ -503,7 +584,7 @@ export const FeedCard: React.FC<FeedCardProps> = ({ item }) => {
             </div>
 
             {/* Likes Modal */}
-            {!isSuggestion && entryData && (
+            {!isEditorial && entryData && (
                 <LikesModal
                     isOpen={showLikes}
                     onClose={() => setShowLikes(false)}
@@ -514,7 +595,7 @@ export const FeedCard: React.FC<FeedCardProps> = ({ item }) => {
             )}
 
             {/* Comments Modal */}
-            {!isSuggestion && entryData && (
+            {!isEditorial && entryData && (
                 <CommentsModal
                     isOpen={showComments}
                     onClose={() => setShowComments(false)}
@@ -531,7 +612,7 @@ export const FeedCard: React.FC<FeedCardProps> = ({ item }) => {
                 />
             )}
 
-            {/* Quick Log Watch Modal (Prefilled with Movie & Suggestor) */}
+            {/* Quick Log Watch Modal (Prefilled with Movie/Show & Season) */}
             {showLogModal && targetTmdbId && (
                 <Modal
                     isOpen={showLogModal}
@@ -546,9 +627,10 @@ export const FeedCard: React.FC<FeedCardProps> = ({ item }) => {
                             title: title,
                             type: normMediaType === 'tv' ? 'TV_SHOW' : 'MOVIE',
                             posterPath: posterPathRaw || null,
-                            overview: details?.overview || null,
+                            overview: details?.overview || (item.data as any)?.overview || null,
                             suggestedByUserId: prefilledSuggestorId,
                             suggestedByUser: prefilledSuggestor,
+                            currentSeason: displaySeason,
                         }}
                         onSuccess={() => setShowLogModal(false)}
                         onCancel={() => setShowLogModal(false)}
