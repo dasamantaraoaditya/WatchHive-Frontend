@@ -1,4 +1,4 @@
-import React, { createContext, useContext, useState, useEffect, useCallback } from 'react';
+import React, { createContext, useContext, useState, useEffect, useCallback, useRef } from 'react';
 import notificationsService, { Notification } from '../services/notifications.service';
 import followsService from '../services/follows.service';
 import { useAuth } from './AuthContext';
@@ -41,13 +41,23 @@ export const NotificationProvider: React.FC<{ children: React.ReactNode }> = ({ 
     const isPushSupported = pushNotificationService.isSupported();
 
     const { user } = useAuth();
+    const latestMutationEpochRef = useRef(0);
+    const notificationsRef = useRef<Notification[]>([]);
+    const unreadCountRef = useRef(0);
+    notificationsRef.current = notifications;
+    unreadCountRef.current = unreadCount;
 
     const fetchNotifications = useCallback(async (pageNum = 1) => {
         if (!user) return;
+        const startEpoch = latestMutationEpochRef.current;
         setLoading(true);
         setError(null);
         try {
             const data = await notificationsService.getNotifications(pageNum);
+            // Ignore stale in-flight fetches if the user marked notifications as read meanwhile
+            if (latestMutationEpochRef.current !== startEpoch) {
+                return;
+            }
             if (pageNum === 1) {
                 setNotifications(data.notifications);
             } else {
@@ -70,27 +80,54 @@ export const NotificationProvider: React.FC<{ children: React.ReactNode }> = ({ 
         }
     }, [hasMore, loading, page, fetchNotifications]);
 
-    const markAsRead = async (id: string) => {
+    const markAsRead = useCallback(async (id: string) => {
+        latestMutationEpochRef.current += 1;
+        let wasUnread = false;
+        setNotifications(prev =>
+            prev.map(n => {
+                if (n.id === id) {
+                    if (!n.isRead) wasUnread = true;
+                    return { ...n, isRead: true };
+                }
+                return n;
+            })
+        );
+        if (wasUnread) {
+            setUnreadCount(prev => Math.max(0, prev - 1));
+        }
         try {
             await notificationsService.markAsRead(id);
-            setNotifications(prev =>
-                prev.map(n => n.id === id ? { ...n, isRead: true } : n)
-            );
-            setUnreadCount(prev => Math.max(0, prev - 1));
         } catch (error) {
             console.error('Failed to mark as read:', error);
+            if (wasUnread) {
+                setNotifications(prev =>
+                    prev.map(n => (n.id === id ? { ...n, isRead: false } : n))
+                );
+                setUnreadCount(prev => prev + 1);
+            }
         }
-    };
+    }, []);
 
-    const markAllAsRead = async () => {
+    const markAllAsRead = useCallback(async () => {
+        latestMutationEpochRef.current += 1;
+        const snapshotNotifications = notificationsRef.current;
+        const snapshotUnreadCount = unreadCountRef.current;
+
+        setNotifications(prev => prev.map(n => ({ ...n, isRead: true })));
+        setUnreadCount(0);
+
         try {
             await notificationsService.markAllAsRead();
-            setNotifications(prev => prev.map(n => ({ ...n, isRead: true })));
-            setUnreadCount(0);
         } catch (error) {
             console.error('Failed to mark all as read:', error);
+            if (snapshotNotifications.length > 0) {
+                setNotifications(snapshotNotifications);
+            }
+            if (snapshotUnreadCount > 0) {
+                setUnreadCount(snapshotUnreadCount);
+            }
         }
-    };
+    }, []);
 
     const acceptFollowRequest = async (requestId: string, notificationId: string) => {
         try {
@@ -137,7 +174,7 @@ export const NotificationProvider: React.FC<{ children: React.ReactNode }> = ({ 
         fetchNotifications(1);
 
         // Connect via SSE for instant in-app delivery
-        const token = localStorage.getItem('token');
+        const token = localStorage.getItem('accessToken') || localStorage.getItem('token');
         if (!token) return;
 
         const backendUrl = import.meta.env.VITE_API_URL || 'http://localhost:5001';

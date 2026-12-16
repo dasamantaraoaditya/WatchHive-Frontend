@@ -223,5 +223,15 @@ WatchHive Web supports collaborative co-watching records:
 - **TMDb Legal Disclaimers & Non-Hosting Notice**: Displayed in app footers and about dialogs, explicitly stating that WatchersHive does not host or stream media content.
 - **UGC Reporting & Safety**: In-app reporting mechanisms for reviews and comments.
 
+---
+
+## Recent Web Subsystems & UX Standards
+
+- **Year-End Review & Story Export (`YearReviewPage`, `YearEndReviewSlideshow`)**: 5-slide interactive recap reachable via Profile or the one-time Feed announcement banner, with HTML5 Canvas export for Story/Post graphics and public `/watch-hive/year-review/:year/:username` links.
+- **Personalized Feed News & Shared Stacks**: Inline dismissible cinema news cards on `FeedPage` and public shareable Ranking Stack pages (`SharedRankingPage`, `ShareRankingModal`).
+- **Notifications ActivityHub (`NotificationsPage`, `NotificationContext`)**: Follows WatchersHive Warm Honey contrast standards (`#ffb700` Honey Gold **Mark All as Read** button, `#FFF9F0`/`#2D2926` `44×44px` close button), with optimistic `markAllAsRead`, stale-fetch mutation-epoch protection, and real-time SSE unread-count updates via `accessToken`.
+- **Standard Card Date Icons & Clear Controls**: `EntryCard` and `WatchlistCard` render standard icons for `Started`/`Logged`, `Completed`/`Logged`, and `Added` dates; Suggested-By dropdowns expose an explicit clear control.
+- **Documentation Portal (`public/docs/index.html`)**: Synced Knowledge Bank served cleanly at `/docs/` outside the Vite JS bundle.
+
 
 
