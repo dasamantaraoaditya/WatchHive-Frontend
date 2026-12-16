@@ -2,7 +2,7 @@ import React, { useEffect, useRef } from 'react';
 import { useNotifications } from '../contexts/NotificationContext';
 import { useInfiniteScroll } from '../hooks/useInfiniteScroll';
 import { Link, useNavigate } from 'react-router-dom';
-import { BeeLoader, Button, ErrorState, NotificationsSkeleton } from '../components/common';
+import { BeeLoader, ErrorState, NotificationsSkeleton } from '../components/common';
 import { useUI } from '../contexts';
 import { PageLayout } from '../components/layout';
 import { PushOptInBanner } from '../components/notifications/PushOptInBanner';
@@ -26,6 +26,7 @@ const NotificationsPage: React.FC = () => {
 
     const notificationsRef = useRef(notifications);
     const markAllAsReadRef = useRef(markAllAsRead);
+    const hasUnread = notifications.some(n => !n.isRead);
 
     useEffect(() => {
         notificationsRef.current = notifications;
@@ -177,32 +178,26 @@ const NotificationsPage: React.FC = () => {
                         </h1>
                     </div>
                     
-                    <div className="flex items-center gap-2 shrink-0">
-                        <Button 
-                            variant="secondary"
-                            size="sm"
-                            onClick={() => fetchNotifications(1)} 
-                            className="!h-9 !px-2.5 sm:!px-3.5 flex items-center gap-1.5 active:scale-95 transition-all"
-                            title="Refresh"
-                        >
-                            <span className="material-symbols-outlined text-[18px]">refresh</span>
-                            <span className="hidden sm:inline text-[11px] font-black uppercase tracking-wider">Refresh</span>
-                        </Button>
+                    <div className="flex items-center gap-2.5 shrink-0">
                         {notifications.length > 0 && (
-                             <Button 
-                                variant="secondary"
-                                size="sm"
-                                onClick={markAllAsRead} 
-                                className="!h-9 !px-2.5 sm:!px-3.5 flex items-center gap-1.5 active:scale-95 transition-all"
-                                title="Clear All"
-                             >
-                                 <span className="material-symbols-outlined text-[18px]">done_all</span>
-                                 <span className="hidden sm:inline text-[11px] font-black uppercase tracking-wider">Clear All</span>
-                             </Button>
+                            <button
+                                type="button"
+                                onClick={markAllAsRead}
+                                disabled={!hasUnread}
+                                className={`h-11 px-3.5 sm:px-4 rounded-2xl flex items-center gap-1.5 text-[11px] font-black uppercase tracking-wider transition-all focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#ffb700] focus-visible:ring-offset-2 ${
+                                    hasUnread
+                                        ? 'bg-[#ffb700] hover:bg-[#e59700] text-[#2D2926] shadow-sm shadow-[#ffb700]/25 active:scale-95 cursor-pointer'
+                                        : 'bg-[#FFF9F0] text-[#525252] border border-[#e5e5e5] opacity-75 cursor-default'
+                                }`}
+                                aria-label="Mark All as Read"
+                                title={hasUnread ? 'Mark All as Read' : 'All notifications read'}
+                            >
+                                <span className="material-symbols-outlined text-[18px] font-bold">done_all</span>
+                                <span className="hidden sm:inline">Mark All as Read</span>
+                            </button>
                         )}
-                        <Button 
-                            variant="ghost"
-                            size="sm"
+                        <button
+                            type="button"
                             onClick={() => {
                                 if (window.history.length > 1) {
                                     navigate(-1);
@@ -210,12 +205,12 @@ const NotificationsPage: React.FC = () => {
                                     navigate('/watch-hive/feed');
                                 }
                             }}
-                            className="!h-9 !px-2.5 sm:!px-3.5 flex items-center gap-1.5 active:scale-95 transition-all"
+                            className="w-11 h-11 flex items-center justify-center rounded-2xl bg-[#FFF9F0] text-[#2D2926] border border-[#e5e5e5] hover:bg-[#ffb700] hover:border-[#ffb700] hover:rotate-90 active:scale-95 transition-all shadow-xs cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#ffb700] focus-visible:ring-offset-2"
+                            aria-label="Close Activity Hub"
                             title="Close"
                         >
-                            <span className="material-symbols-outlined text-[18px]">close</span>
-                            <span className="hidden sm:inline text-[11px] font-black uppercase tracking-wider">Close</span>
-                        </Button>
+                            <span className="material-symbols-outlined text-[20px] font-bold">close</span>
+                        </button>
                     </div>
                 </div>
 
