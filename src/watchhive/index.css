@@ -273,7 +273,7 @@ body {
         padding-bottom: calc(6rem + env(safe-area-inset-bottom));
     }
 
-    .app-main {
+    .app-main:not(.app-main--public) {
         padding-bottom: calc(6rem + env(safe-area-inset-bottom));
     }
 }
