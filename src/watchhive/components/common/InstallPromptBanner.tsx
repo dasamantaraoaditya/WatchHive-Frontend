@@ -7,6 +7,7 @@ const DISMISS_KEY = 'watchhive-pwa-dismissed-at';
 const DISMISS_COOLDOWN_MS = 7 * 24 * 60 * 60 * 1000; // 7 days
 
 export const InstallPromptBanner: React.FC = () => {
+    const bannerRef = React.useRef<HTMLElement | null>(null);
     const [, setIsInstallReady] = useState(false);
     const [isInstalled, setIsInstalled] = useState(false);
     const [isDismissed, setIsDismissed] = useState(false);
@@ -62,8 +63,30 @@ export const InstallPromptBanner: React.FC = () => {
         };
     }, []);
 
+    // Keep --wh-install-banner-h CSS custom property synced with actual banner height
+    const shouldHideBanner = isRunningAsApp || isInstalled || isDismissed;
+    useEffect(() => {
+        if (typeof document === 'undefined') return;
+        const root = document.documentElement;
+        if (shouldHideBanner || !bannerRef.current) {
+            root.style.setProperty('--wh-install-banner-h', '0px');
+            return;
+        }
+        const updateHeight = () => {
+            const h = bannerRef.current?.getBoundingClientRect().height ?? 0;
+            root.style.setProperty('--wh-install-banner-h', `${Math.ceil(h)}px`);
+        };
+        updateHeight();
+        const ro = typeof ResizeObserver !== 'undefined' ? new ResizeObserver(updateHeight) : null;
+        ro?.observe(bannerRef.current);
+        return () => {
+            ro?.disconnect();
+            root.style.setProperty('--wh-install-banner-h', '0px');
+        };
+    }, [shouldHideBanner]);
+
     // Never render inside standalone app or if installed or dismissed
-    if (isRunningAsApp || isInstalled || isDismissed) {
+    if (shouldHideBanner) {
         return null;
     }
 
@@ -108,6 +131,7 @@ export const InstallPromptBanner: React.FC = () => {
         <>
             {/* Top Smart Install Banner — Letterboxd Style */}
             <aside
+                ref={bannerRef}
                 className="wh-top-install-banner"
                 role="region"
                 aria-label="Install WatchersHive App"

@@ -110,7 +110,7 @@ const AppRoutes: React.FC = () => {
             <div className="app-layout flex-1">
                 {isAuthenticated && <Sidebar />}
                 {/* Main content area needs to be pushed to the right to accommodate the 256px wide fixed sidebar */}
-                <main className={`app-main ${isAuthenticated ? 'app-main--with-sidebar' : ''}`}>
+                <main className={`app-main ${isAuthenticated ? 'app-main--with-sidebar' : 'app-main--public'}`}>
                     {isAuthenticated && <TopBar />}
                 <Routes>
                 {/* Public Routes */}
@@ -354,7 +354,7 @@ const AppRoutes: React.FC = () => {
 
                 {isAuthenticated && <BottomNav />}
 
-                <DonationButton />
+                <DonationButton hideOnMobile={!isAuthenticated} />
             </main>
             </div>
             <OfflineBanner />

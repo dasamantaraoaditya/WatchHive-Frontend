@@ -2,7 +2,11 @@ import React, { useState, useEffect } from 'react';
 import { useUI } from '../../contexts';
 import './DonationButton.css';
 
-export const DonationButton: React.FC = () => {
+interface DonationButtonProps {
+    hideOnMobile?: boolean;
+}
+
+export const DonationButton: React.FC<DonationButtonProps> = ({ hideOnMobile = false }) => {
     const { isModalOpen } = useUI();
     const [isVisible, setIsVisible] = useState<boolean>(false);
 
@@ -24,7 +28,7 @@ export const DonationButton: React.FC = () => {
     if (!isVisible || isModalOpen) return null;
 
     return (
-        <div className="donation-wrapper">
+        <div className={`donation-wrapper ${hideOnMobile ? 'donation-wrapper--hide-mobile' : ''}`}>
             <a
                 href="https://buymeacoffee.com/adityadasamantharao"
                 target="_blank"
