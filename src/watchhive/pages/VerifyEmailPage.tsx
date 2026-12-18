@@ -145,28 +145,28 @@ export const VerifyEmailPage: React.FC = () => {
     };
 
     return (
-        <div className="min-h-screen w-full flex items-center justify-center bg-[#FFF9F0] p-4 sm:p-6 lg:p-8 font-sans">
+        <div className="flex-1 w-full flex flex-col sm:items-center sm:justify-center bg-[#FFF9F0] pt-[max(0.75rem,env(safe-area-inset-top))] px-0 sm:p-6 lg:p-8 font-sans">
             {isVerifying && (
                 <SigningInOverlay
                     message="Verifying your account..."
                     submessage="Setting up your personal hive..."
                 />
             )}
-            <div className="w-full max-w-[460px] flex flex-col items-center">
-                {/* Logo & Header */}
-                <div className="mb-8 flex flex-col items-center text-center">
-                    <Link to="/watch-hive" className="block mb-6 group">
-                        <div className="w-16 h-16 bg-white rounded-2xl shadow-sm border border-[#ffb700]/10 flex items-center justify-center p-3 group-hover:shadow-md group-hover:-translate-y-1 transition-all duration-300">
+            <div className="w-full sm:max-w-[460px] flex-1 sm:flex-initial flex flex-col justify-between sm:items-center">
+                {/* Upper Display Zone: Logo & Header */}
+                <div className="px-6 pt-2 pb-4 sm:px-0 sm:pt-0 sm:pb-0 sm:mb-8 flex flex-col items-center text-center">
+                    <Link to="/watch-hive" className="!min-h-0 !min-w-0 block mb-3 sm:mb-6 group">
+                        <div className="w-14 h-14 sm:w-16 sm:h-16 bg-white rounded-2xl shadow-sm border border-[#ffb700]/10 flex items-center justify-center p-2.5 sm:p-3 group-hover:shadow-md group-hover:-translate-y-1 transition-all duration-300">
                             <img src={whLogo} alt="WatchersHive" className="w-full h-full object-contain" />
                         </div>
                     </Link>
-                    <div className="w-12 h-12 rounded-2xl bg-[#ffb700]/10 border border-[#ffb700]/20 flex items-center justify-center text-[#ffb700] mb-3">
-                        <span className="material-symbols-outlined text-[26px]">mark_email_read</span>
+                    <div className="w-11 h-11 sm:w-12 sm:h-12 rounded-2xl bg-[#ffb700]/10 border border-[#ffb700]/20 flex items-center justify-center text-[#b07d00] mb-3">
+                        <span className="material-symbols-outlined text-[24px] sm:text-[26px]">mark_email_read</span>
                     </div>
-                    <h1 className="text-3xl sm:text-4xl font-black text-[#2D2926] tracking-tight mb-2">
+                    <h1 className="text-2xl sm:text-4xl font-black text-[#2D2926] tracking-tight mb-2">
                         Verify Your Email
                     </h1>
-                    <p className="text-[14px] font-medium text-[#2D2926]/60 max-w-[340px]">
+                    <p className="text-[13px] sm:text-[14px] font-medium text-[#2D2926]/60 max-w-[340px]">
                         {email ? (
                             <>
                                 We've sent a 6-digit verification code to{' '}
@@ -178,25 +178,28 @@ export const VerifyEmailPage: React.FC = () => {
                     </p>
                 </div>
 
-                {/* Card */}
-                <div className="w-full bg-white rounded-[32px] shadow-sm border border-[#ffb700]/10 p-6 sm:p-8 relative overflow-hidden">
+                {/* Lower Action Dock (Thumb-Zone Bottom Sheet on Mobile, Card on Desktop) */}
+                <div
+                    data-testid="verify-action-dock"
+                    className="mt-auto sm:mt-0 w-full bg-white rounded-t-[32px] sm:rounded-[32px] shadow-[0_-10px_35px_-15px_rgba(255,183,0,0.22)] sm:shadow-sm border-t sm:border border-[#ffb700]/20 sm:border-[#ffb700]/10 p-6 pb-[calc(1.5rem+env(safe-area-inset-bottom))] sm:p-8 relative overflow-hidden"
+                >
                     <div className="absolute top-0 left-0 right-0 h-1 bg-gradient-to-r from-transparent via-[#ffb700] to-transparent opacity-50"></div>
 
                     {error && (
-                        <div className="mb-6 p-4 rounded-2xl bg-rose-50 border border-rose-100 flex items-start gap-3 text-rose-600 text-[14px] font-bold">
+                        <div className="mb-5 p-4 rounded-2xl bg-rose-50 border border-rose-100 flex items-start gap-3 text-rose-600 text-[14px] font-bold">
                             <span className="material-symbols-outlined text-[20px] shrink-0">error</span>
                             <span>{error}</span>
                         </div>
                     )}
 
                     {successMessage && (
-                        <div className="mb-6 p-4 rounded-2xl bg-emerald-50 border border-emerald-100 flex items-start gap-3 text-emerald-700 text-[14px] font-bold">
+                        <div className="mb-5 p-4 rounded-2xl bg-emerald-50 border border-emerald-100 flex items-start gap-3 text-emerald-700 text-[14px] font-bold">
                             <span className="material-symbols-outlined text-[20px] shrink-0">check_circle</span>
                             <span>{successMessage}</span>
                         </div>
                     )}
 
-                    <form onSubmit={handleSubmit} className="space-y-6">
+                    <form onSubmit={handleSubmit} className="space-y-5 sm:space-y-6">
                         {/* If email wasn't provided, allow entering it */}
                         {!emailParam && (
                             <div>
@@ -219,7 +222,7 @@ export const VerifyEmailPage: React.FC = () => {
                             <label className="block text-[13px] font-bold text-[#2D2926]/70 uppercase tracking-wider mb-3 text-center">
                                 6-Digit Verification Code
                             </label>
-                            <div className="flex justify-between gap-2 sm:gap-3">
+                            <div className="flex justify-between gap-1.5 sm:gap-3">
                                 {code.map((digit, idx) => (
                                     <input
                                         key={idx}
@@ -230,7 +233,7 @@ export const VerifyEmailPage: React.FC = () => {
                                         value={digit}
                                         onChange={(e) => handleCodeChange(idx, e.target.value)}
                                         onKeyDown={(e) => handleKeyDown(idx, e)}
-                                        className="w-11 h-14 sm:w-13 sm:h-16 text-center text-2xl font-black text-[#2D2926] bg-[#FFF9F0]/60 border-2 border-[#ffb700]/30 rounded-2xl focus:outline-none focus:border-[#ffb700] focus:bg-white focus:ring-4 focus:ring-[#ffb700]/20 transition-all shadow-inner"
+                                        className="w-11 h-14 sm:w-12 sm:h-16 text-center text-2xl font-black text-[#2D2926] bg-[#FFF9F0]/60 border-2 border-[#ffb700]/30 rounded-2xl focus:outline-none focus:border-[#ffb700] focus:bg-white focus:ring-4 focus:ring-[#ffb700]/20 transition-all shadow-inner"
                                         autoFocus={idx === 0}
                                     />
                                 ))}
@@ -258,15 +261,15 @@ export const VerifyEmailPage: React.FC = () => {
                     </form>
 
                     {/* Resend Section */}
-                    <div className="mt-6 pt-6 border-t border-[#ffb700]/10 flex flex-col items-center gap-3">
-                        <div className="text-[13px] font-medium text-[#2D2926]/60">
+                    <div className="mt-5 pt-5 border-t border-[#ffb700]/10 flex flex-col items-center gap-2.5">
+                        <div className="text-[13px] font-medium text-[#2D2926]/60 text-center">
                             Didn't receive the email? Check spam or request a new one:
                         </div>
                         <button
                             type="button"
                             onClick={handleResend}
                             disabled={isResending || countdown > 0 || !email}
-                            className="text-[14px] font-bold text-[#d99b00] hover:text-[#b07d00] transition-colors disabled:opacity-50 disabled:pointer-events-none inline-flex items-center gap-1 cursor-pointer"
+                            className="!min-h-0 !min-w-0 py-1 text-[14px] font-bold text-[#9a6a00] hover:text-[#785200] transition-colors disabled:opacity-50 disabled:pointer-events-none inline-flex items-center gap-1 cursor-pointer"
                         >
                             {isResending ? (
                                 <span>Sending code...</span>
@@ -282,16 +285,16 @@ export const VerifyEmailPage: React.FC = () => {
                     </div>
 
                     {/* Navigation Links */}
-                    <div className="mt-6 pt-4 border-t border-dashed border-[#ffb700]/15 flex items-center justify-between text-[13px] font-medium text-[#2D2926]/60">
+                    <div className="mt-5 pt-4 border-t border-dashed border-[#ffb700]/15 flex items-center justify-between text-[13px] font-medium text-[#2D2926]/60">
                         <Link
                             to="/watch-hive/signup"
-                            className="hover:text-[#2D2926] transition-colors"
+                            className="!min-h-0 !min-w-0 py-1 text-[#2D2926]/70 font-semibold hover:text-[#2D2926] transition-colors"
                         >
                             Use different email
                         </Link>
                         <Link
                             to="/watch-hive/login"
-                            className="text-[#d99b00] hover:text-[#b07d00] font-bold transition-colors"
+                            className="!min-h-0 !min-w-0 py-1 text-[#9a6a00] hover:text-[#785200] font-bold transition-colors"
                         >
                             Back to Sign In
                         </Link>
