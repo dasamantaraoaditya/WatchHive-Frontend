@@ -314,6 +314,7 @@ export const EntryForm: React.FC<EntryFormProps> = ({ entry, prefillData, onSucc
     const [isLoading, setIsLoading] = useState(false);
     const [error, setError] = useState<string | null>(null);
     const formTopRef = useRef<HTMLDivElement>(null);
+    const selectionCardRef = useRef<HTMLDivElement>(null);
 
     const [hasWatchedBefore, setHasWatchedBefore] = useState(false);
     const [previousEntry, setPreviousEntry] = useState<any | null>(null);
@@ -636,6 +637,9 @@ export const EntryForm: React.FC<EntryFormProps> = ({ entry, prefillData, onSucc
         if (result.poster_path) setSelectedPoster(`https://image.tmdb.org/t/p/w342${result.poster_path}`);
         else setSelectedPoster(null);
         setSelectedOverview(result.overview || null);
+        requestAnimationFrame(() => {
+            selectionCardRef.current?.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+        });
     };
 
     const handleAddTag = () => {
@@ -1087,37 +1091,47 @@ export const EntryForm: React.FC<EntryFormProps> = ({ entry, prefillData, onSucc
 
                                     {/* Selection Preview Card */}
                                     {hasSelection && (
-                                        <div className="mt-3 flex gap-4 p-4 bg-gradient-to-br from-[#FFF9F0] to-white border border-[#ffb700]/20 rounded-2xl relative shadow-sm items-start overflow-hidden group">
+                                        <div
+                                            ref={selectionCardRef}
+                                            data-testid="selected-media-card"
+                                            className="mt-3 flex flex-col gap-3 p-4 bg-gradient-to-br from-[#FFF9F0] to-white border border-[#ffb700]/20 rounded-2xl relative shadow-sm overflow-hidden group"
+                                        >
                                             <div className="absolute -right-10 -bottom-10 w-28 h-28 bg-[#ffb700]/5 rounded-full blur-2xl group-hover:scale-150 transition-transform duration-700" />
-                                            {selectedPoster && (
-                                                <img src={selectedPoster} alt={formData.title} className="w-16 lg:w-20 aspect-[2/3] object-cover rounded-xl shadow-md border-2 border-white relative z-10" />
-                                            )}
-                                            <div className="flex-1 pt-1 min-w-0 relative z-10">
-                                                <h3 className="text-base font-black text-[#2D2926] truncate leading-snug">{formData.title}</h3>
-                                                <div className="flex items-center gap-2 flex-wrap mt-1 mb-2">
-                                                    <span className="inline-block px-2 py-0.5 bg-[#ffb700]/15 text-[#2D2926] font-black text-[9px] uppercase tracking-wider rounded-md">
-                                                        {formData.type === 'TV_SHOW' ? '📺 TV Show' : '🎬 Movie'}
-                                                    </span>
-                                                    {formData.type === 'TV_SHOW' && renderSeasonPicker()}
-                                                </div>
-                                                {selectedOverview && (
-                                                    <p className="text-[#2D2926]/50 text-xs leading-relaxed line-clamp-2 max-w-sm">{selectedOverview}</p>
+                                            <div className="flex gap-4 items-start relative z-10">
+                                                {selectedPoster && (
+                                                    <img src={selectedPoster} alt={formData.title} className="w-16 lg:w-20 aspect-[2/3] object-cover rounded-xl shadow-md border-2 border-white shrink-0" />
                                                 )}
-                                                <button
-                                                    type="button"
-                                                    className="mt-3 flex items-center gap-1 text-[10px] font-black text-red-500 hover:text-white hover:bg-red-500 bg-red-50 border border-red-100 hover:border-red-500 px-2.5 py-1 rounded-xl transition-all"
-                                                    onClick={() => {
-                                                        setFormData((prev) => ({ ...prev, tmdbId: 0, title: '', type: 'MOVIE' }));
-                                                        setSearchQuery('');
-                                                        setSelectedPoster(null);
-                                                        setSelectedOverview(null);
-                                                    }}
-                                                    aria-label="Clear selection"
-                                                >
-                                                    <span className="material-symbols-outlined text-xs">close</span>
-                                                    Clear Selection
-                                                </button>
+                                                <div className="flex-1 pt-1 min-w-0">
+                                                    <h3 className="text-base font-black text-[#2D2926] truncate leading-snug">{formData.title}</h3>
+                                                    <div className="flex items-center gap-2 flex-wrap mt-1 mb-2">
+                                                        <span className="inline-block px-2 py-0.5 bg-[#ffb700]/15 text-[#2D2926] font-black text-[9px] uppercase tracking-wider rounded-md">
+                                                            {formData.type === 'TV_SHOW' ? '📺 TV Show' : '🎬 Movie'}
+                                                        </span>
+                                                    </div>
+                                                    {selectedOverview && (
+                                                        <p className="text-[#2D2926]/50 text-xs leading-relaxed line-clamp-2 max-w-sm">{selectedOverview}</p>
+                                                    )}
+                                                    <button
+                                                        type="button"
+                                                        className="mt-3 flex items-center gap-1 text-[10px] font-black text-red-500 hover:text-white hover:bg-red-500 bg-red-50 border border-red-100 hover:border-red-500 px-2.5 py-1 rounded-xl transition-all"
+                                                        onClick={() => {
+                                                            setFormData((prev) => ({ ...prev, tmdbId: 0, title: '', type: 'MOVIE', currentSeason: undefined, seasons: undefined }));
+                                                            setSearchQuery('');
+                                                            setSelectedPoster(null);
+                                                            setSelectedOverview(null);
+                                                        }}
+                                                        aria-label="Clear selection"
+                                                    >
+                                                        <span className="material-symbols-outlined text-xs">close</span>
+                                                        Clear Selection
+                                                    </button>
+                                                </div>
                                             </div>
+                                            {formData.type === 'TV_SHOW' && (
+                                                <div className="relative z-10 w-full">
+                                                    {renderSeasonPicker()}
+                                                </div>
+                                            )}
                                         </div>
                                     )}
                                 </div>
