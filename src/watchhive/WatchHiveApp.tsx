@@ -105,7 +105,7 @@ const AppRoutes: React.FC = () => {
     };
 
     return (
-        <div className="min-h-screen flex flex-col bg-[#FFF9F0]">
+        <div className="min-h-[100dvh] flex flex-col bg-[#FFF9F0]">
             <InstallPromptBanner />
             <div className="app-layout flex-1">
                 {isAuthenticated && <Sidebar />}
