@@ -44,6 +44,29 @@ export interface RequestConfigWithCache extends AxiosRequestConfig {
     noCache?: boolean;
 }
 
+export const SESSION_EXPIRED_EVENT = 'wh:session-expired';
+export const TOKENS_REFRESHED_EVENT = 'wh:tokens-refreshed';
+
+function parseJwtExpMs(token: string | null): number | null {
+    if (!token) return null;
+    try {
+        const parts = token.split('.');
+        if (parts.length !== 3) return null;
+        const base64 = parts[1].replace(/-/g, '+').replace(/_/g, '/');
+        const json = atob(base64.padEnd(base64.length + ((4 - (base64.length % 4)) % 4), '='));
+        const payload = JSON.parse(json) as { exp?: unknown };
+        return typeof payload.exp === 'number' ? payload.exp * 1000 : null;
+    } catch {
+        return null;
+    }
+}
+
+function isTerminalAuthError(err: unknown): boolean {
+    if (!axios.isAxiosError(err)) return false;
+    const status = err.response?.status;
+    return status === 400 || status === 401 || status === 403 || status === 404;
+}
+
 export class ApiClient {
     public client: AxiosInstance;
     private accessToken: string | null = null;
@@ -83,9 +106,31 @@ export class ApiClient {
         // Load tokens from localStorage
         this.loadTokens();
 
-        // Request interceptor to add auth token
+        // Keep in-memory tokens synced when another tab refreshes or logs out
+        if (typeof window !== 'undefined') {
+            window.addEventListener('storage', (event) => {
+                if (event.key === 'accessToken' || event.key === 'refreshToken') {
+                    this.loadTokens();
+                }
+            });
+            document.addEventListener('visibilitychange', () => {
+                if (document.visibilityState === 'visible') {
+                    void this.ensureFreshTokenIfNeeded();
+                }
+            });
+        }
+
+        // Request interceptor to add auth token (always synced with storage)
         this.client.interceptors.request.use(
-            (config: InternalAxiosRequestConfig) => {
+            async (config: InternalAxiosRequestConfig) => {
+                this.loadTokens();
+                const isRefreshCall = config.url?.includes('/auth/refresh');
+                if (!isRefreshCall && this.accessToken) {
+                    const expMs = parseJwtExpMs(this.accessToken);
+                    if (expMs !== null && expMs - Date.now() <= 60_000) {
+                        await this.ensureFreshTokenIfNeeded();
+                    }
+                }
                 if (this.accessToken && config.headers) {
                     config.headers.Authorization = `Bearer ${this.accessToken}`;
                 }
@@ -98,11 +143,12 @@ export class ApiClient {
         this.client.interceptors.response.use(
             (response) => response,
             async (error: AxiosError) => {
-                const originalRequest = error.config as InternalAxiosRequestConfig & { _retry?: boolean };
+                const originalRequest = error.config as (InternalAxiosRequestConfig & { _retry?: boolean }) | undefined;
 
                 // If error is 401 and request wasn't already retried and not the refresh endpoint itself
                 if (
                     error.response?.status === 401 &&
+                    originalRequest &&
                     !originalRequest._retry &&
                     !originalRequest.url?.includes('/auth/refresh')
                 ) {
@@ -122,45 +168,80 @@ export class ApiClient {
                         });
                     }
 
-                    const currentRefreshToken = this.refreshToken || localStorage.getItem('refreshToken');
-                    if (!currentRefreshToken) {
-                        this.clearTokens();
-                        return Promise.reject(error);
-                    }
-
                     originalRequest._retry = true;
-                    this.isRefreshing = true;
-
                     try {
-                        // Refresh the token
-                        const response = await axios.post(`${API_BASE_URL}/auth/refresh`, {
-                            refreshToken: currentRefreshToken,
-                        });
-
-                        const { accessToken, refreshToken } = response.data;
-                        this.setTokens(accessToken, refreshToken);
-
-                        this.processQueue(null, accessToken);
-
-                        // Retry the original request with new token
+                        const newAccessToken = await this.performTokenRefresh();
                         if (originalRequest.headers) {
-                            originalRequest.headers.Authorization = `Bearer ${accessToken}`;
+                            originalRequest.headers.Authorization = `Bearer ${newAccessToken}`;
                         }
                         return this.client(originalRequest);
                     } catch (refreshError) {
-                        this.processQueue(refreshError, null);
-                        // Refresh failed, clear tokens and redirect to login
-                        this.clearTokens();
-                        window.location.href = '/watch-hive/login';
                         return Promise.reject(refreshError);
-                    } finally {
-                        this.isRefreshing = false;
                     }
                 }
 
                 return Promise.reject(error);
             }
         );
+    }
+
+    private async performTokenRefresh(): Promise<string> {
+        this.loadTokens();
+        const currentRefreshToken = this.refreshToken;
+        this.isRefreshing = true;
+
+        try {
+            // Send body token when present, and always pass cookies so HttpOnly refresh cookies also work
+            const payload = currentRefreshToken ? { refreshToken: currentRefreshToken } : {};
+            const response = await axios.post(
+                `${API_BASE_URL}/auth/refresh`,
+                payload,
+                { withCredentials: true, timeout: 15000 }
+            );
+
+            const { accessToken, refreshToken } = response.data;
+            this.setTokens(accessToken, refreshToken);
+            this.processQueue(null, accessToken);
+            return accessToken;
+        } catch (refreshError) {
+            this.processQueue(refreshError, null);
+            // Only log out / clear session if backend explicitly rejected the refresh token.
+            // Preserve session tokens on transient network drops, sleep wakeups, 429, or 5xx errors.
+            if (isTerminalAuthError(refreshError)) {
+                this.clearSession();
+                if (
+                    typeof window !== 'undefined' &&
+                    !window.location.pathname.includes('/login')
+                ) {
+                    window.location.href = '/watch-hive/login';
+                }
+            }
+            throw refreshError;
+        } finally {
+            this.isRefreshing = false;
+        }
+    }
+
+    /**
+     * Proactively refreshes an expired or soon-to-expire access token when a tab
+     * wakes up or before dispatching an API request, preventing transient 401 bursts.
+     */
+    async ensureFreshTokenIfNeeded(): Promise<void> {
+        this.loadTokens();
+        if (!this.accessToken && !this.refreshToken) return;
+        if (this.isRefreshing) return;
+
+        const expMs = parseJwtExpMs(this.accessToken);
+        const needsRefresh =
+            (!this.accessToken && !!this.refreshToken) ||
+            (expMs !== null && expMs - Date.now() <= 60_000);
+
+        if (!needsRefresh) return;
+        try {
+            await this.performTokenRefresh();
+        } catch {
+            // Error handling (terminal logout vs transient preserve) is handled inside performTokenRefresh
+        }
     }
 
     private loadTokens() {
@@ -173,6 +254,9 @@ export class ApiClient {
         this.refreshToken = refreshToken;
         localStorage.setItem('accessToken', accessToken);
         localStorage.setItem('refreshToken', refreshToken);
+        if (typeof window !== 'undefined') {
+            window.dispatchEvent(new CustomEvent(TOKENS_REFRESHED_EVENT, { detail: { accessToken } }));
+        }
     }
 
     clearTokens() {
@@ -180,6 +264,14 @@ export class ApiClient {
         this.refreshToken = null;
         localStorage.removeItem('accessToken');
         localStorage.removeItem('refreshToken');
+    }
+
+    clearSession() {
+        this.clearTokens();
+        localStorage.removeItem('user');
+        if (typeof window !== 'undefined') {
+            window.dispatchEvent(new CustomEvent(SESSION_EXPIRED_EVENT));
+        }
     }
 
     getAccessToken() {

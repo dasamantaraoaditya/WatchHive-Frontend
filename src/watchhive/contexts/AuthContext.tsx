@@ -1,5 +1,7 @@
 import React, { createContext, useContext, useState, useEffect, ReactNode } from 'react';
+import axios from 'axios';
 import { authService, userService } from '../services';
+import apiClient, { SESSION_EXPIRED_EVENT } from '../services/api';
 import { AuthContextType, LoginCredentials, RegisterData, AuthResponse } from '../types';
 
 const AuthContext = createContext<AuthContextType | undefined>(undefined);
@@ -16,25 +18,60 @@ export const AuthProvider: React.FC<{ children: ReactNode }> = ({ children }) =>
     const [isLoading, setIsLoading] = useState(true);
 
     useEffect(() => {
+        // Keep React auth state synced when API interceptor or another tab expires/clears the session
+        const handleSessionExpired = () => {
+            setUser(null);
+            localStorage.removeItem('user');
+        };
+        const handleStorage = (event: StorageEvent) => {
+            if (event.key === 'user' && event.newValue === null) {
+                setUser(null);
+            } else if (
+                (event.key === 'accessToken' || event.key === 'refreshToken') &&
+                !localStorage.getItem('accessToken') &&
+                !localStorage.getItem('refreshToken')
+            ) {
+                setUser(null);
+                localStorage.removeItem('user');
+            }
+        };
+
+        window.addEventListener(SESSION_EXPIRED_EVENT, handleSessionExpired);
+        window.addEventListener('storage', handleStorage);
+
         // Check if user is already logged in
         const checkAuth = async () => {
             const isAuth = authService.isAuthenticated();
             if (!isAuth) {
+                // Never leave stale cached user profile behind when tokens are absent
+                apiClient.clearSession();
+                setUser(null);
                 setIsLoading(false);
                 return;
             }
 
             try {
+                await apiClient.ensureFreshTokenIfNeeded();
                 // Always sync with backend on load to get fresh stats/data (including hasGoogleLinked/hasPassword)
                 const freshUser = await userService.getMe();
                 setUser(freshUser);
                 localStorage.setItem('user', JSON.stringify(freshUser));
             } catch (error) {
                 console.error('Failed to sync user data on load', error);
-                // Fallback to stored user if API fails
-                const storedUser = localStorage.getItem('user');
-                if (storedUser) {
-                    setUser(JSON.parse(storedUser));
+                const status = axios.isAxiosError(error) ? error.response?.status : undefined;
+                if (status === 401 || status === 403) {
+                    apiClient.clearSession();
+                    setUser(null);
+                } else {
+                    // Fallback to stored user only on transient network/server errors
+                    try {
+                        const storedUser = localStorage.getItem('user');
+                        if (storedUser) {
+                            setUser(JSON.parse(storedUser));
+                        }
+                    } catch {
+                        setUser(null);
+                    }
                 }
             } finally {
                 setIsLoading(false);
@@ -42,6 +79,11 @@ export const AuthProvider: React.FC<{ children: ReactNode }> = ({ children }) =>
         };
 
         checkAuth();
+
+        return () => {
+            window.removeEventListener(SESSION_EXPIRED_EVENT, handleSessionExpired);
+            window.removeEventListener('storage', handleStorage);
+        };
     }, []);
 
     const login = async (credentials: LoginCredentials) => {

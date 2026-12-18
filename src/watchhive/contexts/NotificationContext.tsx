@@ -5,6 +5,7 @@ import { useAuth } from './AuthContext';
 import { NotificationToast } from '../components/notifications/NotificationToast';
 import { PushPromptModal } from '../components/notifications/PushPromptModal';
 import pushNotificationService from '../services/pushNotification.service';
+import { SESSION_EXPIRED_EVENT, TOKENS_REFRESHED_EVENT } from '../services/api';
 
 interface NotificationContextType {
     notifications: Notification[];
@@ -163,6 +164,15 @@ export const NotificationProvider: React.FC<{ children: React.ReactNode }> = ({ 
         return success;
     };
 
+    const [sseTokenTick, setSseTokenTick] = useState(0);
+
+    // Reconnect SSE if tokens are silently refreshed, and stop SSE cleanly on session expiration
+    useEffect(() => {
+        const onRefreshed = () => setSseTokenTick(t => t + 1);
+        window.addEventListener(TOKENS_REFRESHED_EVENT, onRefreshed);
+        return () => window.removeEventListener(TOKENS_REFRESHED_EVENT, onRefreshed);
+    }, []);
+
     // Initial fetch & SSE Real-time connection setup
     useEffect(() => {
         if (!user) {
@@ -181,6 +191,14 @@ export const NotificationProvider: React.FC<{ children: React.ReactNode }> = ({ 
         const sseUrl = `${backendUrl.replace(/\/api\/v1\/?$/, '')}/api/v1/notifications/stream?token=${encodeURIComponent(token)}`;
 
         let eventSource: EventSource | null = null;
+        const closeSse = () => {
+            if (eventSource) {
+                eventSource.close();
+                eventSource = null;
+            }
+        };
+        window.addEventListener(SESSION_EXPIRED_EVENT, closeSse);
+
         try {
             eventSource = new EventSource(sseUrl);
 
@@ -221,11 +239,10 @@ export const NotificationProvider: React.FC<{ children: React.ReactNode }> = ({ 
         }
 
         return () => {
-            if (eventSource) {
-                eventSource.close();
-            }
+            window.removeEventListener(SESSION_EXPIRED_EVENT, closeSse);
+            closeSse();
         };
-    }, [user, fetchNotifications]);
+    }, [user, fetchNotifications, sseTokenTick]);
 
     return (
         <NotificationContext.Provider value={{
