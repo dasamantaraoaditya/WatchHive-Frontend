@@ -9,6 +9,7 @@ import { useAuth } from '../../contexts/AuthContext';
 import { userService } from '../../services/userService';
 import { suggestionsApi } from '../../services/suggestions.service';
 import { PostLogSuccessModal } from './PostLogSuccessModal';
+import { formatUserFriendlyError } from '../../utils/errorHandler';
 
 export function calculateFuzzyScore(query: string, targetTitle: string): number {
     if (!query || !targetTitle) return 0;
@@ -800,17 +801,11 @@ export const EntryForm: React.FC<EntryFormProps> = ({ entry, prefillData, onSucc
                 setFormData(prev => ({ ...prev, isRewatch: true }));
                 setError(errData.error || 'You have already watched this title. Rewatch must be enabled to log a duplicate entry, or you can edit your existing entry.');
             } else {
-                let parsedError = 'Failed to save entry';
-                if (errData?.error && typeof errData.error === 'string') {
-                    parsedError = errData.error;
-                } else if (errData?.message && typeof errData.message === 'string') {
-                    parsedError = errData.message;
-                } else if (Array.isArray(errData?.errors) && errData.errors.length > 0) {
-                    parsedError = errData.errors.map((e: any) => e.msg || e.message || 'Validation error').filter(Boolean).join(', ');
-                } else if (err.message && typeof err.message === 'string') {
-                    parsedError = err.message;
-                }
-                setError(parsedError);
+                setError(
+                    formatUserFriendlyError(err, {
+                        defaultMessage: 'Could not save your entry right now. Please try again in a moment.',
+                    })
+                );
             }
             formTopRef.current?.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
         } finally {

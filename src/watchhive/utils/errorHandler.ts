@@ -92,14 +92,20 @@ export function formatUserFriendlyError(
         lower.includes('network error') ||
         lower.includes('failed to fetch') ||
         lower.includes('econnrefused') ||
+        lower.includes('err_network') ||
         lower.includes('offline') ||
         !navigator.onLine
     ) {
         return 'Unable to connect to WatchersHive. Please check your internet connection and try again.';
     }
 
-    if (lower.includes('timeout') || lower.includes('timed out')) {
-        return 'The request timed out. Please check your connection and try again.';
+    if (
+        lower.includes('timeout') ||
+        lower.includes('timed out') ||
+        lower.includes('econnaborted') ||
+        lower.includes('exceeded')
+    ) {
+        return 'The request took too long (our servers may be waking up). Please try again in a moment.';
     }
 
     // If backend returned a clear, non-technical message
@@ -141,6 +147,11 @@ function isCleanMessage(msg: string): boolean {
     if (
         lower.includes('syntaxerror') ||
         lower.includes('typeerror') ||
+        lower.includes('referenceerror') ||
+        lower.includes('is not a subtype') ||
+        lower.includes('is not a function') ||
+        lower.includes('cannot read properties') ||
+        lower.includes('cannot read property') ||
         lower.includes('internal server error') ||
         lower.includes('route not found') ||
         lower.includes('prisma') ||
