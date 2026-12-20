@@ -41,6 +41,7 @@ export function useMediaSearch({
 }: UseMediaSearchOptions = {}) {
     const [searchQuery, setSearchQuery] = useState(initialQuery);
     const [searchResults, setSearchResults] = useState<TmdbSearchResult[]>([]);
+    const [correctedQuery, setCorrectedQuery] = useState<string | null>(null);
     const [isSearching, setIsSearching] = useState(false);
     const [searchError, setSearchError] = useState<string | null>(null);
 
@@ -72,6 +73,7 @@ export function useMediaSearch({
     const clearResults = useCallback(() => {
         cancelPending();
         setSearchResults([]);
+        setCorrectedQuery(null);
         setIsSearching(false);
         setSearchError(null);
         onClearRef.current?.();
@@ -113,11 +115,17 @@ export function useMediaSearch({
                     .slice(0, limit);
 
                 setSearchResults(results);
+                setCorrectedQuery(
+                    data?.isSmartCorrected && typeof data?.correctedQuery === 'string'
+                        ? data.correctedQuery
+                        : null
+                );
                 onResultsRef.current?.(results, cleanQuery);
             } catch (err) {
                 if (isAbortError(err) || seq !== requestSeqRef.current) return;
                 const message = 'Search failed. Please try again.';
                 setSearchResults([]);
+                setCorrectedQuery(null);
                 setSearchError(message);
                 onErrorRef.current?.(message);
             } finally {
@@ -156,6 +164,7 @@ export function useMediaSearch({
             cancelPending();
             setSearchQuery(nextQuery);
             setSearchResults([]);
+            setCorrectedQuery(null);
             setIsSearching(false);
             setSearchError(null);
         },
@@ -167,6 +176,7 @@ export function useMediaSearch({
         setSearchQuery,
         searchResults,
         setSearchResults,
+        correctedQuery,
         isSearching,
         searchError,
         handleSearchChange,
