@@ -10,58 +10,7 @@ import { userService } from '../../services/userService';
 import { suggestionsApi } from '../../services/suggestions.service';
 import { PostLogSuccessModal } from './PostLogSuccessModal';
 import { formatUserFriendlyError } from '../../utils/errorHandler';
-
-export function calculateFuzzyScore(query: string, targetTitle: string): number {
-    if (!query || !targetTitle) return 0;
-    const q = query.toLowerCase().trim();
-    const t = targetTitle.toLowerCase().trim();
-
-    if (q === t) return 100;
-    if (t.startsWith(q)) return 95;
-    if (t.includes(q)) return 85;
-
-    const cleanQ = q.replace(/[^a-z0-9]/g, '');
-    const cleanT = t.replace(/[^a-z0-9]/g, '');
-
-    if (cleanT.includes(cleanQ)) return 80;
-
-    const qWords = q.split(/\s+/);
-    const tWords = t.split(/\s+/);
-    let matchedWords = 0;
-    for (const qw of qWords) {
-        if (tWords.some(tw => tw.includes(qw) || qw.includes(tw))) {
-            matchedWords++;
-        }
-    }
-    const tokenScore = (matchedWords / qWords.length) * 70;
-
-    const editDist = levenshteinDistance(cleanQ, cleanT);
-    const maxLen = Math.max(cleanQ.length, cleanT.length);
-    const similarityRatio = maxLen > 0 ? (1 - editDist / maxLen) * 60 : 0;
-
-    return Math.max(tokenScore, similarityRatio);
-}
-
-function levenshteinDistance(a: string, b: string): number {
-    const matrix: number[][] = [];
-    for (let i = 0; i <= b.length; i++) matrix[i] = [i];
-    for (let j = 0; j <= a.length; j++) matrix[0][j] = j;
-
-    for (let i = 1; i <= b.length; i++) {
-        for (let j = 1; j <= a.length; j++) {
-            if (b.charAt(i - 1) === a.charAt(j - 1)) {
-                matrix[i][j] = matrix[i - 1][j - 1];
-            } else {
-                matrix[i][j] = Math.min(
-                    matrix[i - 1][j - 1] + 1,
-                    matrix[i][j - 1] + 1,
-                    matrix[i - 1][j] + 1
-                );
-            }
-        }
-    }
-    return matrix[b.length][a.length];
-}
+import { useMediaSearch, TmdbSearchResult } from '../../hooks/useMediaSearch';
 
 interface EntryFormProps {
     entry?: Entry;
@@ -81,18 +30,7 @@ interface EntryFormProps {
     defaultIsWatching?: boolean;
 }
 
-interface TmdbResult {
-    id: number;
-    title?: string;
-    name?: string;
-    media_type?: string;
-    poster_path: string | null;
-    backdrop_path?: string | null;
-    release_date?: string;
-    first_air_date?: string;
-    overview?: string;
-    vote_average?: number;
-}
+type TmdbResult = TmdbSearchResult;
 
 
 
@@ -286,10 +224,23 @@ export const EntryForm: React.FC<EntryFormProps> = ({ entry, prefillData, onSucc
     // ── UI state ──
     const [availableSeasons, setAvailableSeasons] = useState<number[]>([]);
     const [isLoadingSeasons, setIsLoadingSeasons] = useState<boolean>(false);
-    const [searchQuery, setSearchQuery] = useState(prefillData?.title || '');
-    const [searchResults, setSearchResults] = useState<TmdbResult[]>([]);
-    const [isSearching, setIsSearching] = useState(false);
     const [showResults, setShowResults] = useState(false);
+    const {
+        searchQuery,
+        setSearchQuery,
+        searchResults,
+        isSearching,
+        searchError,
+        handleSearchChange,
+        resetSearch,
+        cancelPending,
+    } = useMediaSearch({
+        limit: 8,
+        initialQuery: prefillData?.title || '',
+        onResults: () => setShowResults(true),
+        onClear: () => setShowResults(false),
+        onError: () => setShowResults(true),
+    });
     const [selectedPoster, setSelectedPoster] = useState<string | null>(prefillData?.posterPath ? `https://image.tmdb.org/t/p/w342${prefillData.posterPath}` : null);
     const [selectedOverview, setSelectedOverview] = useState<string | null>(prefillData?.overview || null);
     const [selectedMovieResult, setSelectedMovieResult] = useState<TmdbResult | null>(null);
@@ -524,7 +475,6 @@ export const EntryForm: React.FC<EntryFormProps> = ({ entry, prefillData, onSucc
 
     const searchRef = useRef<HTMLDivElement>(null);
     const suggestorRef = useRef<HTMLDivElement>(null);
-    const debounceRef = useRef<ReturnType<typeof setTimeout> | null>(null);
     const cachedFollowersRef = useRef<SuggestedUser[] | null>(null);
 
     const fetchConnections = useCallback(async (q: string) => {
@@ -586,42 +536,8 @@ export const EntryForm: React.FC<EntryFormProps> = ({ entry, prefillData, onSucc
         };
     }, [showResults, showSuggestorPicker, showBuddyPicker]);
 
-    const doSearch = useCallback(async (q: string) => {
-        if (q.length < 2) {
-            setSearchResults([]);
-            setShowResults(false);
-            return;
-        }
-        setIsSearching(true);
-        try {
-            const data: any = await apiClient.get(`/tmdb/search/multi?query=${encodeURIComponent(q)}`);
-            const rawResults: TmdbResult[] = (data.results || [])
-                .filter((r: any) => r.media_type === 'movie' || r.media_type === 'tv');
-
-            // Smart fuzzy ranking for typos and misspellings
-            const fuzzySorted = [...rawResults].sort((a, b) => {
-                const scoreA = calculateFuzzyScore(q, a.title || a.name || '');
-                const scoreB = calculateFuzzyScore(q, b.title || b.name || '');
-                return scoreB - scoreA;
-            }).slice(0, 8);
-
-            setSearchResults(fuzzySorted);
-            setShowResults(true);
-        } catch {
-            setSearchResults([]);
-        } finally {
-            setIsSearching(false);
-        }
-    }, []);
-
-    const handleSearchChange = (e: React.ChangeEvent<HTMLInputElement>) => {
-        const q = e.target.value;
-        setSearchQuery(q);
-        if (debounceRef.current) clearTimeout(debounceRef.current);
-        debounceRef.current = setTimeout(() => doSearch(q), 350);
-    };
-
     const handleSelectResult = (result: TmdbResult) => {
+        cancelPending();
         const title = result.title || result.name || '';
         const type = result.media_type === 'tv' ? 'TV_SHOW' : 'MOVIE';
         setFormData((prev) => ({
@@ -1013,8 +929,7 @@ export const EntryForm: React.FC<EntryFormProps> = ({ entry, prefillData, onSucc
                                                 <button
                                                     type="button"
                                                     onClick={() => {
-                                                        setSearchQuery('');
-                                                        setSearchResults([]);
+                                                        resetSearch('');
                                                         setShowResults(false);
                                                     }}
                                                     className="absolute right-3 w-5 h-5 flex items-center justify-center rounded-full text-slate-400 hover:text-[#2D2926] hover:bg-slate-200/50 text-xs transition-colors cursor-pointer"
@@ -1034,9 +949,16 @@ export const EntryForm: React.FC<EntryFormProps> = ({ entry, prefillData, onSucc
                                                     onClose={() => setShowResults(false)}
                                                     borderClass="border-[#ffb700]/10"
                                                 />
+                                                {searchError ? (
+                                                    <div className="text-center text-red-500 py-3 px-2 text-xs font-bold">{searchError}</div>
+                                                ) : searchQuery.trim().length >= 2 && searchResults.length === 0 && !isSearching ? (
+                                                    <div className="text-center text-[#2D2926]/50 py-3 px-2 text-xs font-bold">
+                                                        No matches found for &ldquo;{searchQuery.trim()}&rdquo;.
+                                                    </div>
+                                                ) : null}
                                                 {searchResults.map((r) => (
                                                     <button
-                                                        key={r.id}
+                                                        key={`${r.media_type || 'movie'}-${r.id}`}
                                                         type="button"
                                                         className="w-full flex items-center gap-3.5 p-2 hover:bg-[#ffb700]/5 rounded-xl transition-colors cursor-pointer text-left focus:outline-none"
                                                         onClick={() => handleSelectResult(r)}
@@ -1111,7 +1033,8 @@ export const EntryForm: React.FC<EntryFormProps> = ({ entry, prefillData, onSucc
                                                         className="mt-3 flex items-center gap-1 text-[10px] font-black text-red-500 hover:text-white hover:bg-red-500 bg-red-50 border border-red-100 hover:border-red-500 px-2.5 py-1 rounded-xl transition-all"
                                                         onClick={() => {
                                                             setFormData((prev) => ({ ...prev, tmdbId: 0, title: '', type: 'MOVIE', currentSeason: undefined, seasons: undefined }));
-                                                            setSearchQuery('');
+                                                            resetSearch('');
+                                                            setShowResults(false);
                                                             setSelectedPoster(null);
                                                             setSelectedOverview(null);
                                                         }}

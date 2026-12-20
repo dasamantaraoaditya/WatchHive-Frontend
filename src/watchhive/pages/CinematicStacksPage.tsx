@@ -1,4 +1,4 @@
-import React, { useState, useEffect, useCallback, useRef } from 'react';
+import React, { useState, useEffect, useCallback } from 'react';
 import { createPortal } from 'react-dom';
 import { useNavigate, useSearchParams } from 'react-router-dom';
 import { AnimatePresence, motion } from 'framer-motion';
@@ -10,19 +10,11 @@ import { StackCardSkeleton } from '../components/stacks/StackCardSkeleton';
 import { ShareRankingModal } from '../components/stacks/ShareRankingModal';
 import { BeeLoader, ErrorState, Modal } from '../components/common';
 import { useAuth, useUI, useCustomAlert } from '../contexts';
-import apiClient from '../services/api';
 import { PageLayout } from '../components/layout';
+import { useMediaSearch, TmdbSearchResult } from '../hooks/useMediaSearch';
 import '../components/stacks/Stacks.css';
 
-interface TmdbResult {
-    id: number;
-    title?: string;
-    name?: string;
-    media_type?: string;
-    poster_path: string | null;
-    release_date?: string;
-    first_air_date?: string;
-}
+type TmdbResult = TmdbSearchResult;
 
 export const CinematicStacksPage: React.FC = () => {
     const navigate = useNavigate();
@@ -58,10 +50,6 @@ export const CinematicStacksPage: React.FC = () => {
 
     // Search Overlay
     const [isSearchOpen, setIsSearchOpen] = useState(false);
-    const [searchQuery, setSearchQuery] = useState('');
-    const [searchResults, setSearchResults] = useState<TmdbResult[]>([]);
-    const [isSearching, setIsSearching] = useState(false);
-    const debounceRef = useRef<ReturnType<typeof setTimeout> | null>(null);
 
     // Body scroll lock during search overlay
     useEffect(() => {
@@ -147,31 +135,20 @@ export const CinematicStacksPage: React.FC = () => {
     }, [loadLists]);
 
     // Search & Add Logic
-    const doSearch = useCallback(async (q: string) => {
-        if (q.length < 2) {
-            setSearchResults([]);
-            return;
-        }
-        setIsSearching(true);
-        try {
-            const data: any = await apiClient.get(`/tmdb/search/multi?query=${encodeURIComponent(q)}`);
-            const results: TmdbResult[] = (data.results || [])
-                .filter((r: any) => r.media_type === 'movie' || r.media_type === 'tv')
-                .slice(0, 8);
-            setSearchResults(results);
-        } catch {
-            setSearchResults([]);
-        } finally {
-            setIsSearching(false);
-        }
-    }, []);
+    const {
+        searchQuery,
+        searchResults,
+        isSearching,
+        searchError,
+        handleSearchChange,
+        resetSearch,
+    } = useMediaSearch({ limit: 8 });
 
-    const handleSearchChange = (e: React.ChangeEvent<HTMLInputElement>) => {
-        const q = e.target.value;
-        setSearchQuery(q);
-        if (debounceRef.current) clearTimeout(debounceRef.current);
-        debounceRef.current = setTimeout(() => doSearch(q), 350);
-    };
+    useEffect(() => {
+        if (!isSearchOpen) {
+            resetSearch('');
+        }
+    }, [isSearchOpen, resetSearch]);
 
     const handleAddItem = async (result: TmdbResult) => {
         if (!currentList) return;
@@ -179,8 +156,7 @@ export const CinematicStacksPage: React.FC = () => {
             await listsApi.addToStack(currentList.id, result.id, result.media_type === 'tv' ? 'tv' : 'movie');
             loadRankedList(currentList.id);
             setIsSearchOpen(false);
-            setSearchQuery('');
-            setSearchResults([]);
+            resetSearch('');
         } catch (err) {
             await alert('Failed to add item to stack', { title: 'Error', severity: 'error' });
         }
@@ -365,7 +341,7 @@ export const CinematicStacksPage: React.FC = () => {
                                             <motion.button
                                                 whileHover={{ scale: 1.02 }}
                                                 whileTap={{ scale: 0.98 }}
-                                                key={result.id}
+                                                key={`${result.media_type || 'movie'}-${result.id}`}
                                                 onClick={() => {
                                                     setIsSearchOpen(false);
                                                     navigate(`/watch-hive/details/${result.media_type === 'tv' ? 'tv' : 'movie'}/${result.id}`, { state: { from: window.location.pathname + window.location.search } });
@@ -404,11 +380,15 @@ export const CinematicStacksPage: React.FC = () => {
                                             </motion.button>
                                         ))}
                                     </div>
-                                ) : searchQuery.length > 2 && (
+                                ) : searchError ? (
+                                    <div className="py-20 text-center animate-fade-in">
+                                        <p className="text-red-500 font-bold text-sm">{searchError}</p>
+                                    </div>
+                                ) : searchQuery.trim().length >= 2 && (
                                     <div className="py-20 text-center animate-fade-in">
                                         <div className="text-5xl mb-6">🔭</div>
                                         <h3 className="text-xl font-black text-[#2D2926] mb-2">No legends found</h3>
-                                        <p className="text-slate-400 font-bold text-sm lowercase tracking-widest">"{searchQuery}" resulted in a quiet void</p>
+                                        <p className="text-slate-400 font-bold text-sm lowercase tracking-widest">"{searchQuery.trim()}" resulted in a quiet void</p>
                                     </div>
                                 )}
                             </div>
