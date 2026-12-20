@@ -125,6 +125,7 @@ export const SearchUsersPage: React.FC = () => {
 
     // Search Results State
     const [movieResults, setMovieResults] = useState<MediaResult[]>([]);
+    const [correctedQuery, setCorrectedQuery] = useState<string | null>(null);
     const [moviePage, setMoviePage] = useState(1);
     const [movieHasMore, setMovieHasMore] = useState(false);
 
@@ -225,6 +226,7 @@ export const SearchUsersPage: React.FC = () => {
             searchAbortRef.current?.abort();
             searchSeqRef.current += 1;
             setMovieResults([]);
+            setCorrectedQuery(null);
             setUserResults([]);
             setMovieHasMore(false);
             setUserHasMore(false);
@@ -243,7 +245,7 @@ export const SearchUsersPage: React.FC = () => {
 
         try {
             // Search Media
-            let mediaPromise: Promise<{ results: MediaResult[]; hasMore: boolean }>;
+            let mediaPromise: Promise<{ results: MediaResult[]; hasMore: boolean; correctedQuery?: string | null }>;
             if (isDeepSearch) {
                 const params = new URLSearchParams();
                 if (cleanQuery) params.set('query', cleanQuery);
@@ -275,14 +277,16 @@ export const SearchUsersPage: React.FC = () => {
                         return {
                             results,
                             hasMore: data.page < data.total_pages,
+                            correctedQuery: null as string | null,
                         };
                     });
             } else {
                 mediaPromise = searchService
                     .searchMedia(cleanQuery, pageNum, controller.signal)
-                    .then(({ results, page, totalPages }) => ({
+                    .then(({ results, page, totalPages, correctedQuery: corrected }) => ({
                         results,
                         hasMore: page < totalPages,
+                        correctedQuery: corrected,
                     }));
             }
 
@@ -294,6 +298,7 @@ export const SearchUsersPage: React.FC = () => {
 
             if (pageNum === 1) {
                 setMovieResults(mediaRes.results);
+                setCorrectedQuery(mediaRes.correctedQuery ?? null);
                 setUserResults(usersRes.users);
             } else {
                 setMovieResults(prev => {
@@ -332,6 +337,7 @@ export const SearchUsersPage: React.FC = () => {
                 searchAbortRef.current?.abort();
                 searchSeqRef.current += 1;
                 setMovieResults([]);
+            setCorrectedQuery(null);
                 setUserResults([]);
                 setMovieHasMore(false);
                 setUserHasMore(false);
@@ -650,6 +656,11 @@ export const SearchUsersPage: React.FC = () => {
                             </div>
 
                             {/* Media List Results */}
+                            {correctedQuery && movieResults.length > 0 && (
+                                <div className="mb-3 px-3 py-2 rounded-xl bg-[#ffb700]/15 border border-[#ffb700]/30 text-xs font-semibold text-[#2D2926]">
+                                    Showing results for <span className="font-bold">&ldquo;{correctedQuery}&rdquo;</span>
+                                </div>
+                            )}
                             {isSearching && movieResults.length === 0 ? (
                                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                                     {[...Array(6)].map((_, i) => (
