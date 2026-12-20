@@ -22,6 +22,7 @@ export const SearchMediaModal: React.FC<SearchMediaModalProps> = ({
     const {
         searchQuery,
         searchResults,
+        correctedQuery,
         isSearching,
         searchError,
         handleSearchChange,
@@ -76,6 +77,11 @@ export const SearchMediaModal: React.FC<SearchMediaModalProps> = ({
                     )}
                     {!searchError && searchQuery.trim().length >= 2 && searchResults.length === 0 && !isSearching && (
                         <div className="text-center text-[#2D2926]/50 py-4 font-bold">No results found.</div>
+                    )}
+                    {!searchError && correctedQuery && searchResults.length > 0 && (
+                        <div className="px-3 py-2 rounded-xl bg-[#ffb700]/10 border border-[#ffb700]/25 text-xs font-semibold text-[#2D2926]/80">
+                            Showing results for <span className="font-bold text-[#2D2926]">{correctedQuery}</span>
+                        </div>
                     )}
                     {searchResults.map((r) => (
                         <button

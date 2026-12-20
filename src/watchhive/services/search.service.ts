@@ -127,9 +127,9 @@ export const searchService = {
         query: string,
         page = 1,
         signal?: AbortSignal
-    ): Promise<{ results: MediaResult[]; page: number; totalPages: number }> {
+    ): Promise<{ results: MediaResult[]; page: number; totalPages: number; correctedQuery: string | null }> {
         const cleanQuery = query.trim();
-        if (!cleanQuery) return { results: [], page: 1, totalPages: 0 };
+        if (!cleanQuery) return { results: [], page: 1, totalPages: 0, correctedQuery: null };
         const data: any = await apiClient.get(
             `/tmdb/search/multi?query=${encodeURIComponent(cleanQuery)}&page=${page}`,
             signal ? { signal } : {}
@@ -140,6 +140,7 @@ export const searchService = {
             results,
             page: data.page || page,
             totalPages: data.total_pages || 1,
+            correctedQuery: data.correctedQuery ?? null,
         };
     },
 
