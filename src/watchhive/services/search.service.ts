@@ -1,6 +1,16 @@
+import axios from 'axios';
 import apiClient from './api';
 import { User } from '../types';
 import { TrendingItem } from './feed.service';
+
+export function isAbortError(error: unknown): boolean {
+    if (axios.isCancel(error)) return true;
+    if (error && typeof error === 'object') {
+        const err = error as { name?: string; code?: string };
+        return err.name === 'CanceledError' || err.name === 'AbortError' || err.code === 'ERR_CANCELED';
+    }
+    return false;
+}
 
 export interface MediaResult {
     id: number;
@@ -113,10 +123,17 @@ export const searchService = {
     },
 
     // Search Media
-    async searchMedia(query: string, page = 1): Promise<{ results: MediaResult[]; page: number; totalPages: number }> {
+    async searchMedia(
+        query: string,
+        page = 1,
+        signal?: AbortSignal
+    ): Promise<{ results: MediaResult[]; page: number; totalPages: number }> {
         const cleanQuery = query.trim();
         if (!cleanQuery) return { results: [], page: 1, totalPages: 0 };
-        const data: any = await apiClient.get(`/tmdb/search/multi?query=${encodeURIComponent(cleanQuery)}&page=${page}`);
+        const data: any = await apiClient.get(
+            `/tmdb/search/multi?query=${encodeURIComponent(cleanQuery)}&page=${page}`,
+            signal ? { signal } : {}
+        );
         const rawResults = (data.results || []).filter((r: any) => r.media_type === 'movie' || r.media_type === 'tv');
         const results = rawResults.map((r: any) => normalizeMediaResult(r));
         return {
@@ -127,10 +144,18 @@ export const searchService = {
     },
 
     // Search Users
-    async searchUsers(query: string, page = 1, limit = 10): Promise<{ users: User[]; hasMore: boolean }> {
+    async searchUsers(
+        query: string,
+        page = 1,
+        limit = 10,
+        signal?: AbortSignal
+    ): Promise<{ users: User[]; hasMore: boolean }> {
         const cleanQuery = query.trim();
         if (!cleanQuery) return { users: [], hasMore: false };
-        const data: any = await apiClient.get(`/users/search?q=${encodeURIComponent(cleanQuery)}&page=${page}&limit=${limit}`);
+        const data: any = await apiClient.get(
+            `/users/search?q=${encodeURIComponent(cleanQuery)}&page=${page}&limit=${limit}`,
+            signal ? { signal } : {}
+        );
         return {
             users: data.users || [],
             hasMore: data.hasMore || false,

@@ -1,12 +1,12 @@
-import React, { useState, useRef, useCallback, useEffect } from 'react';
+import React, { useState, useEffect } from 'react';
 import { createPortal } from 'react-dom';
 import { useNavigate } from 'react-router-dom';
 import { suggestionsApi } from '../../services/suggestions.service';
-import apiClient from '../../services/api.js';
 import userService from '../../services/userService';
 import { useAuth } from '../../contexts/AuthContext';
 import { BeeLoader, ModalBeeOverlay, DropdownHeader } from '../common';
 import { User } from '../../types';
+import { useMediaSearch, TmdbSearchResult } from '../../hooks/useMediaSearch';
 
 interface SuggestMovieModalProps {
     isOpen?: boolean;
@@ -26,16 +26,7 @@ interface SuggestMovieModalProps {
     onSuccess?: () => void;
 }
 
-interface TmdbResult {
-    id: number;
-    title?: string;
-    name?: string;
-    media_type?: string;
-    poster_path: string | null;
-    release_date?: string;
-    first_air_date?: string;
-    overview?: string;
-}
+type TmdbResult = TmdbSearchResult;
 
 export const SuggestMovieModal: React.FC<SuggestMovieModalProps> = ({
     isOpen = true,
@@ -51,10 +42,19 @@ export const SuggestMovieModal: React.FC<SuggestMovieModalProps> = ({
     const { user: currentUser } = useAuth();
 
     // Movie Search State
-    const [searchQuery, setSearchQuery] = useState('');
-    const [searchResults, setSearchResults] = useState<TmdbResult[]>([]);
-    const [isSearching, setIsSearching] = useState(false);
     const [showSearchResults, setShowSearchResults] = useState(false);
+    const {
+        searchQuery,
+        searchResults,
+        isSearching,
+        searchError,
+        handleSearchChange,
+        resetSearch,
+    } = useMediaSearch({
+        limit: 8,
+        onResults: (results) => setShowSearchResults(results.length > 0),
+        onClear: () => setShowSearchResults(false),
+    });
     const [selectedMovie, setSelectedMovie] = useState<TmdbResult | null>(() => {
         if (initialMovie) {
             return {
@@ -97,8 +97,6 @@ export const SuggestMovieModal: React.FC<SuggestMovieModalProps> = ({
     const [message, setMessage] = useState('');
     const [isSending, setIsSending] = useState(false);
     const [error, setError] = useState<string | null>(null);
-
-    const debounceRef = useRef<ReturnType<typeof setTimeout> | null>(null);
 
     // Helper to format avatar URL
     const getAvatarUrl = (url: string | null | undefined, seed: string) => {
@@ -153,34 +151,6 @@ export const SuggestMovieModal: React.FC<SuggestMovieModalProps> = ({
         loadFriends();
     }, [currentUser]);
 
-    const doSearch = useCallback(async (q: string) => {
-        if (q.length < 2) {
-            setSearchResults([]);
-            setShowSearchResults(false);
-            return;
-        }
-        setIsSearching(true);
-        try {
-            const data: any = await apiClient.get(`/tmdb/search/multi?query=${encodeURIComponent(q)}`);
-            const results: TmdbResult[] = (data.results || [])
-                .filter((r: any) => r.media_type === 'movie' || r.media_type === 'tv')
-                .slice(0, 5);
-            setSearchResults(results);
-            setShowSearchResults(results.length > 0);
-        } catch {
-            setSearchResults([]);
-            setShowSearchResults(false);
-        } finally {
-            setIsSearching(false);
-        }
-    }, []);
-
-    const handleSearchChange = (e: React.ChangeEvent<HTMLInputElement>) => {
-        const q = e.target.value;
-        setSearchQuery(q);
-        if (debounceRef.current) clearTimeout(debounceRef.current);
-        debounceRef.current = setTimeout(() => doSearch(q), 350);
-    };
 
     const toggleUserSelection = (id: string) => {
         setSelectedUserIds(prev => {
@@ -300,8 +270,7 @@ export const SuggestMovieModal: React.FC<SuggestMovieModalProps> = ({
                                     <button
                                         type="button"
                                         onClick={() => {
-                                            setSearchQuery('');
-                                            setSearchResults([]);
+                                            resetSearch('');
                                             setShowSearchResults(false);
                                         }}
                                         className="absolute right-3.5 top-1/2 -translate-y-1/2 w-5 h-5 flex items-center justify-center rounded-full text-slate-400 hover:text-[#2D2926] hover:bg-slate-200/50 text-xs transition-colors cursor-pointer"
@@ -313,6 +282,15 @@ export const SuggestMovieModal: React.FC<SuggestMovieModalProps> = ({
                                 ) : null}
                             </div>
 
+                            {searchError && (
+                                <p className="text-rose-500 text-xs font-bold text-center py-2">{searchError}</p>
+                            )}
+                            {!searchError && searchQuery.trim().length >= 2 && searchResults.length === 0 && !isSearching && (
+                                <p className="text-slate-400 text-xs font-bold text-center py-3">
+                                    No results found for &ldquo;{searchQuery.trim()}&rdquo;.
+                                </p>
+                            )}
+
                             {showSearchResults && searchResults.length > 0 && (
                                 <div className="mt-1 bg-white border border-slate-200 rounded-2xl p-1.5 flex flex-col gap-1 max-h-64 overflow-y-auto shadow-sm">
                                     <DropdownHeader
@@ -321,7 +299,7 @@ export const SuggestMovieModal: React.FC<SuggestMovieModalProps> = ({
                                     />
                                     {searchResults.map(r => (
                                         <button
-                                            key={r.id}
+                                            key={`${r.media_type || 'movie'}-${r.id}`}
                                             onClick={() => {
                                                 setSelectedMovie(r);
                                                 setShowSearchResults(false);
@@ -383,7 +361,7 @@ export const SuggestMovieModal: React.FC<SuggestMovieModalProps> = ({
                                     </p>
                                 </div>
                                 <button
-                                    onClick={() => { setSelectedMovie(null); setSearchResults([]); }}
+                                    onClick={() => { setSelectedMovie(null); resetSearch(''); setShowSearchResults(false); }}
                                     className="absolute top-2.5 right-2.5 w-6 h-6 bg-white border border-slate-200 rounded-full flex items-center justify-center text-slate-400 hover:text-rose-500 shadow-2xs cursor-pointer transition-colors"
                                     title="Change Movie"
                                 >

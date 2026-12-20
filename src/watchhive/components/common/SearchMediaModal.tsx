@@ -1,20 +1,10 @@
-import React, { useState, useRef, useEffect, useCallback } from 'react';
+import React, { useEffect } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { Modal } from './Modal';
 import { BeeLoader } from './BeeLoader';
-import apiClient from '../../services/api';
+import { useMediaSearch, TmdbSearchResult } from '../../hooks/useMediaSearch';
 
-interface TmdbResult {
-    id: number;
-    title?: string;
-    name?: string;
-    media_type?: string;
-    poster_path: string | null;
-    release_date?: string;
-    first_air_date?: string;
-    overview?: string;
-    vote_average?: number;
-}
+type TmdbResult = TmdbSearchResult;
 
 interface SearchMediaModalProps {
     isOpen: boolean;
@@ -29,45 +19,24 @@ export const SearchMediaModal: React.FC<SearchMediaModalProps> = ({
     title,
 }) => {
     const navigate = useNavigate();
-    const [searchQuery, setSearchQuery] = useState('');
-    const [searchResults, setSearchResults] = useState<TmdbResult[]>([]);
-    const [isSearching, setIsSearching] = useState(false);
-    
-    const debounceRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+    const {
+        searchQuery,
+        searchResults,
+        isSearching,
+        searchError,
+        handleSearchChange,
+        resetSearch,
+    } = useMediaSearch({ limit: 8 });
 
-    // Reset when opened
+    // Reset when opened or closed
     useEffect(() => {
         if (isOpen) {
-            setSearchQuery('');
-            setSearchResults([]);
+            resetSearch('');
         }
-    }, [isOpen]);
-
-    const doSearch = useCallback(async (q: string) => {
-        if (q.length < 2) {
-            setSearchResults([]);
-            return;
-        }
-        setIsSearching(true);
-        try {
-            const data: any = await apiClient.get(`/tmdb/search/multi?query=${encodeURIComponent(q)}`);
-            const results: TmdbResult[] = (data.results || [])
-                .filter((r: any) => r.media_type === 'movie' || r.media_type === 'tv')
-                .slice(0, 8);
-            setSearchResults(results);
-        } catch {
-            setSearchResults([]);
-        } finally {
-            setIsSearching(false);
-        }
-    }, []);
-
-    const handleSearchChange = (e: React.ChangeEvent<HTMLInputElement>) => {
-        const q = e.target.value;
-        setSearchQuery(q);
-        if (debounceRef.current) clearTimeout(debounceRef.current);
-        debounceRef.current = setTimeout(() => doSearch(q), 350);
-    };
+        return () => {
+            resetSearch('');
+        };
+    }, [isOpen, resetSearch]);
 
     const handleSelectResult = (result: TmdbResult) => {
         onClose();
@@ -102,12 +71,15 @@ export const SearchMediaModal: React.FC<SearchMediaModalProps> = ({
                 </div>
 
                 <div className="max-h-80 overflow-y-auto flex flex-col gap-2">
-                    {searchQuery.length >= 2 && searchResults.length === 0 && !isSearching && (
+                    {searchError && (
+                        <div className="text-center text-red-500 py-4 font-bold text-sm">{searchError}</div>
+                    )}
+                    {!searchError && searchQuery.trim().length >= 2 && searchResults.length === 0 && !isSearching && (
                         <div className="text-center text-[#2D2926]/50 py-4 font-bold">No results found.</div>
                     )}
                     {searchResults.map((r) => (
                         <button
-                            key={r.id}
+                            key={`${r.media_type || 'movie'}-${r.id}`}
                             type="button"
                             className="w-full flex items-center gap-4 p-2 hover:bg-[#ffb700]/10 rounded-xl transition-colors cursor-pointer text-left focus:outline-none"
                             onClick={() => handleSelectResult(r)}

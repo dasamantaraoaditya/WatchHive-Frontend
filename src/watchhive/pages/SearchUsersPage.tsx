@@ -7,10 +7,10 @@ import searchService, {
     MediaResult,
     TrendingFilterOption,
     TRENDING_FILTERS,
+    isAbortError,
 } from '../services/search.service';
 import { TrendingItem } from '../services/feed.service';
 import { Avatar, ErrorState, EmptyState, BeeSpinner, BeeLoader } from '../components/common';
-import { calculateFuzzyScore } from '../components/entries/EntryForm';
 import { useUI } from '../contexts';
 import { useOnlineStatus } from '../hooks/useOnlineStatus';
 import { useInfiniteScroll } from '../hooks/useInfiniteScroll';
@@ -135,6 +135,14 @@ export const SearchUsersPage: React.FC = () => {
     const [isSearching, setIsSearching] = useState(false);
     const [searchError, setSearchError] = useState<string | null>(null);
     const [hoveredRequestedUserId, setHoveredRequestedUserId] = useState<string | null>(null);
+    const searchAbortRef = useRef<AbortController | null>(null);
+    const searchSeqRef = useRef(0);
+
+    useEffect(() => {
+        return () => {
+            searchAbortRef.current?.abort();
+        };
+    }, []);
 
     // ==========================================
     // 1. Initial Discovery Loading
@@ -214,11 +222,21 @@ export const SearchUsersPage: React.FC = () => {
     const performSearch = useCallback(async (searchQuery: string, pageNum = 1) => {
         const cleanQuery = searchQuery.trim();
         if (cleanQuery.length < 2 && !isDeepSearch) {
+            searchAbortRef.current?.abort();
+            searchSeqRef.current += 1;
             setMovieResults([]);
             setUserResults([]);
+            setMovieHasMore(false);
+            setUserHasMore(false);
+            setSearchError(null);
             setIsSearching(false);
             return;
         }
+
+        searchAbortRef.current?.abort();
+        const controller = new AbortController();
+        searchAbortRef.current = controller;
+        const seq = ++searchSeqRef.current;
 
         setIsSearching(true);
         setSearchError(null);
@@ -235,61 +253,59 @@ export const SearchUsersPage: React.FC = () => {
                 params.set('sortBy', selectedSortBy);
                 params.set('page', pageNum.toString());
 
-                mediaPromise = apiClient.get<any>(`/tmdb/discover?${params.toString()}`).then((data: any) => {
-                    const raw = (data.results || []).map((r: any) => ({
-                        ...r,
-                        media_type: r.media_type || (selectedMediaType === 'tv' ? 'tv' : 'movie'),
-                    }));
-                    let filtered = raw.map((r: any) => ({
-                        id: Number(r.id),
-                        title: r.title || r.name || r.original_title || r.original_name || 'Untitled',
-                        posterPath: r.poster_path || r.backdrop_path || null,
-                        backdropPath: r.backdrop_path || null,
-                        releaseDate: r.release_date || r.first_air_date || null,
-                        overview: r.overview || null,
-                        mediaType: (r.media_type === 'tv' ? 'tv' : 'movie') as 'movie' | 'tv',
-                        voteAverage: typeof r.vote_average === 'number' ? r.vote_average : undefined,
-                        year: (r.release_date || r.first_air_date || '').substring(0, 4),
-                    }));
+                mediaPromise = apiClient
+                    .get<any>(`/tmdb/discover?${params.toString()}`, { signal: controller.signal })
+                    .then((data: any) => {
+                        const raw = (data.results || []).map((r: any) => ({
+                            ...r,
+                            media_type: r.media_type || (selectedMediaType === 'tv' ? 'tv' : 'movie'),
+                        }));
+                        const results: MediaResult[] = raw.map((r: any) => ({
+                            id: Number(r.id),
+                            title: r.title || r.name || r.original_title || r.original_name || 'Untitled',
+                            posterPath: r.poster_path || r.backdrop_path || null,
+                            backdropPath: r.backdrop_path || null,
+                            releaseDate: r.release_date || r.first_air_date || null,
+                            overview: r.overview || null,
+                            mediaType: (r.media_type === 'tv' ? 'tv' : 'movie') as 'movie' | 'tv',
+                            voteAverage: typeof r.vote_average === 'number' ? r.vote_average : undefined,
+                            year: (r.release_date || r.first_air_date || '').substring(0, 4),
+                        }));
 
-                    if (cleanQuery) {
-                        filtered = [...filtered].sort((a: any, b: any) => {
-                            const scoreA = calculateFuzzyScore(cleanQuery, a.title);
-                            const scoreB = calculateFuzzyScore(cleanQuery, b.title);
-                            return scoreB - scoreA;
-                        });
-                    }
-                    return {
-                        results: filtered,
-                        hasMore: data.page < data.total_pages,
-                    };
-                });
-            } else {
-                mediaPromise = searchService.searchMedia(cleanQuery, pageNum).then(({ results, page, totalPages }) => {
-                    // Smart fuzzy ranking for typos and misspellings
-                    const sorted = [...results].sort((a, b) => {
-                        const scoreA = calculateFuzzyScore(cleanQuery, a.title);
-                        const scoreB = calculateFuzzyScore(cleanQuery, b.title);
-                        return scoreB - scoreA;
+                        return {
+                            results,
+                            hasMore: data.page < data.total_pages,
+                        };
                     });
-                    return {
-                        results: sorted,
+            } else {
+                mediaPromise = searchService
+                    .searchMedia(cleanQuery, pageNum, controller.signal)
+                    .then(({ results, page, totalPages }) => ({
+                        results,
                         hasMore: page < totalPages,
-                    };
-                });
+                    }));
             }
 
             // Search Users
-            const usersPromise = searchService.searchUsers(cleanQuery, pageNum, 10);
+            const usersPromise = searchService.searchUsers(cleanQuery, pageNum, 10, controller.signal);
 
             const [mediaRes, usersRes] = await Promise.all([mediaPromise, usersPromise]);
+            if (seq !== searchSeqRef.current) return;
 
             if (pageNum === 1) {
                 setMovieResults(mediaRes.results);
                 setUserResults(usersRes.users);
             } else {
-                setMovieResults(prev => [...prev, ...mediaRes.results]);
-                setUserResults(prev => [...prev, ...usersRes.users]);
+                setMovieResults(prev => {
+                    const seen = new Set(prev.map(m => `${m.mediaType}-${m.id}`));
+                    const next = mediaRes.results.filter(m => !seen.has(`${m.mediaType}-${m.id}`));
+                    return [...prev, ...next];
+                });
+                setUserResults(prev => {
+                    const seen = new Set(prev.map(u => u.id));
+                    const next = usersRes.users.filter(u => !seen.has(u.id));
+                    return [...prev, ...next];
+                });
             }
 
             setMovieHasMore(mediaRes.hasMore);
@@ -297,10 +313,13 @@ export const SearchUsersPage: React.FC = () => {
             setMoviePage(pageNum);
             setUserPage(pageNum);
         } catch (err: any) {
+            if (isAbortError(err) || seq !== searchSeqRef.current) return;
             console.error('Search failed:', err);
             setSearchError('Search is currently unavailable. Please check your connection or try again.');
         } finally {
-            setIsSearching(false);
+            if (seq === searchSeqRef.current) {
+                setIsSearching(false);
+            }
         }
     }, [isDeepSearch, selectedYear, selectedGenreId, selectedMediaType, selectedSortBy]);
 
@@ -310,8 +329,13 @@ export const SearchUsersPage: React.FC = () => {
             if (query.trim().length >= 2 || isDeepSearch) {
                 performSearch(query, 1);
             } else {
+                searchAbortRef.current?.abort();
+                searchSeqRef.current += 1;
                 setMovieResults([]);
                 setUserResults([]);
+                setMovieHasMore(false);
+                setUserHasMore(false);
+                setSearchError(null);
                 setIsSearching(false);
             }
         }, 350);
