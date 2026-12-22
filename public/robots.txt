@@ -1,9 +1,24 @@
 User-agent: *
 Allow: /
-Allow: /watch-hive/
+Allow: /watch-hive
 Allow: /watch-hive/details/
+Allow: /watch-hive/profile/
+Allow: /watch-hive/rankings/
+Allow: /watch-hive/year-review/
+Allow: /watch-hive/support
 Allow: /watch-hive/privacy
-Allow: /watch-hive/login
+Allow: /watch-hive/terms
 Allow: /watch-hive/signup
+Allow: /watch-hive/login
+Disallow: /api/
+Disallow: /watch-hive/feed
+Disallow: /watch-hive/entries
+Disallow: /watch-hive/notifications
+Disallow: /watch-hive/mindlens
+Disallow: /watch-hive/search
+Disallow: /watch-hive/compare/
+Disallow: /watch-hive/forgot-password
+Disallow: /watch-hive/reset-password
+Disallow: /watch-hive/verify-email
 
 Sitemap: https://www.watchershive.com/sitemap.xml

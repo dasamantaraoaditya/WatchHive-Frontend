@@ -10,6 +10,7 @@ import {
 import { YearEndReviewSlideshow } from '../components/yearReview/YearEndReviewSlideshow';
 import { PageLayout } from '../components/layout';
 import { BeeLoader, ErrorState } from '../components/common';
+import { useSeoMeta } from '../utils/seo';
 
 export const YearReviewPage: React.FC = () => {
     const { year: yearParam, username } = useParams<{ year?: string; username?: string }>();
@@ -28,6 +29,23 @@ export const YearReviewPage: React.FC = () => {
     const [error, setError] = useState<string | null>(null);
 
     const isPublicRoute = Boolean(username && username !== user?.username);
+
+    useSeoMeta(
+        {
+            title: username
+                ? `${data?.user?.displayName || `@${username}`}'s ${parsedYear} Year in Cinema — WatchersHive`
+                : `${parsedYear} Year-End Review — WatchersHive`,
+            description: username
+                ? `See @${username}'s top-rated movies, favorite genres, and top friend suggestions from ${parsedYear} on WatchersHive.`
+                : `Your personalized ${parsedYear} Year in Cinema on WatchersHive.`,
+            canonicalPath: username
+                ? `/watch-hive/year-review/${parsedYear}/${encodeURIComponent(username)}`
+                : '/watch-hive/year-review',
+            ogType: 'article',
+            noindex: !username || Boolean(error),
+        },
+        [username, parsedYear, data?.user?.displayName, error]
+    );
 
     useEffect(() => {
         setPageTitle(`${parsedYear} Year-End Review`);

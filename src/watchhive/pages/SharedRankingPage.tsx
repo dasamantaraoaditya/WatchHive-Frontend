@@ -6,6 +6,7 @@ import { Avatar, RankingsSkeleton } from '../components/common';
 import { ShareRankingModal } from '../components/stacks/ShareRankingModal';
 import { formatUserFriendlyError } from '../utils/errorHandler';
 import { useUI, useAuth } from '../contexts';
+import { SITE_ORIGIN, useSeoMeta } from '../utils/seo';
 
 export const SharedRankingPage: React.FC = () => {
     const { stackId } = useParams<{ stackId: string }>();
@@ -24,6 +25,43 @@ export const SharedRankingPage: React.FC = () => {
     const [loading, setLoading] = useState(true);
     const [error, setError] = useState<string | null>(null);
     const [isShareOpen, setIsShareOpen] = useState(false);
+
+    useSeoMeta(
+        stack
+            ? {
+                  title: `${stack.name}${owner?.username ? ` by @${owner.username}` : ''} — Ranked Stack | WatchersHive`,
+                  description:
+                      stack.description?.trim() ||
+                      `Explore "${stack.name}" curated${owner?.username ? ` by @${owner.username}` : ''} on WatchersHive (${items.length} titles).`,
+                  canonicalPath: `/watch-hive/rankings/${stack.id}`,
+                  image: items.find((i) => i.posterPath)?.posterPath
+                      ? `https://image.tmdb.org/t/p/w780${items.find((i) => i.posterPath)!.posterPath}`
+                      : undefined,
+                  ogType: 'article',
+                  noindex: Boolean(error),
+                  jsonLd: {
+                      '@context': 'https://schema.org',
+                      '@type': 'ItemList',
+                      name: stack.name,
+                      url: `${SITE_ORIGIN}/watch-hive/rankings/${stack.id}`,
+                      numberOfItems: items.length,
+                      itemListElement: items.slice(0, 10).map((it, idx) => ({
+                          '@type': 'ListItem',
+                          position: idx + 1,
+                          name: it.title || `Title #${it.tmdbId}`,
+                      })),
+                  },
+              }
+            : error
+            ? {
+                  title: 'Ranked Stack — WatchersHive',
+                  description: 'Explore curated film and TV leaderboards on WatchersHive.',
+                  canonicalPath: `/watch-hive/rankings/${stackId || ''}`,
+                  noindex: true,
+              }
+            : null,
+        [stack, owner, items, error, stackId]
+    );
 
     useEffect(() => {
         if (!stackId) return;

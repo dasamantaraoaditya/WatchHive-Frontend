@@ -1,13 +1,26 @@
 {
   "name": "WatchersHive",
   "short_name": "WatchersHive",
-  "description": "Track every movie, anime, K-drama, and TV series you watch. Rate, review, and discover with a community of fellow watchers.",
+  "description": "WatchersHive (WatchHive) — Track every movie, anime, K-drama, and TV series you watch. Rate, rank, and discover with friends.",
   "start_url": "/watch-hive/feed",
   "scope": "/",
   "display": "standalone",
   "orientation": "portrait",
-  "background_color": "#fff",
+  "background_color": "#FFF9F0",
   "theme_color": "#ffb700",
+  "categories": ["entertainment", "social"],
+  "related_applications": [
+    {
+      "platform": "play",
+      "url": "https://play.google.com/store/apps/details?id=com.watchhive.watchhive_mobile",
+      "id": "com.watchhive.watchhive_mobile"
+    },
+    {
+      "platform": "itunes",
+      "url": "https://apps.apple.com/app/watchershive/id6824903815",
+      "id": "6824903815"
+    }
+  ],
   "icons": [
     {
       "src": "icons/icon-48x48.png",
