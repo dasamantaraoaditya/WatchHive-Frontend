@@ -4,14 +4,45 @@
     "details": [
       {
         "appID": "CXTRS96UX8.com.watchhive.watchhiveMobile",
+        "appIDs": [
+          "CXTRS96UX8.com.watchhive.watchhiveMobile"
+        ],
+        "components": [
+          { "/": "/api/*", "exclude": true },
+          { "/": "/.well-known/*", "exclude": true },
+          { "/": "/docs/*", "exclude": true },
+          { "/": "/sitemap.xml", "exclude": true },
+          { "/": "/robots.txt", "exclude": true },
+          { "/": "/watch-hive/*" },
+          { "/": "/details/*" },
+          { "/": "/profile/*" },
+          { "/": "/user/*" },
+          { "/": "/rankings/*" },
+          { "/": "/year-review/*" },
+          { "/": "/movie/*" },
+          { "/": "/tv/*" },
+          { "/": "/*" }
+        ],
         "paths": [
+          "NOT /api/*",
+          "NOT /.well-known/*",
+          "NOT /docs/*",
           "/watch-hive/*",
           "/details/*",
           "/profile/*",
           "/user/*",
+          "/rankings/*",
+          "/year-review/*",
+          "/movie/*",
+          "/tv/*",
           "*"
         ]
       }
+    ]
+  },
+  "webcredentials": {
+    "apps": [
+      "CXTRS96UX8.com.watchhive.watchhiveMobile"
     ]
   }
 }

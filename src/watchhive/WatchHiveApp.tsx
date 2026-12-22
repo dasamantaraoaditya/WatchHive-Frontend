@@ -1,6 +1,7 @@
 import React from 'react';
-import { BrowserRouter, Routes, Route, Navigate, useLocation } from 'react-router-dom';
+import { BrowserRouter, Routes, Route, Navigate, useLocation, useParams } from 'react-router-dom';
 import { AuthProvider, useAuth, UIProvider, CustomAlertProvider, useCustomAlert, TourProvider } from './contexts';
+import { applyRouteSeo, getRouteFallbackSeo } from './utils/seo';
 import { ErrorBoundary } from './components/common';
 import { Sidebar, QuickAddFAB, BottomNav, TopBar } from './components/layout';
 import { DonationButton, OfflineBanner, Modal, AppLoadingScreen, InstallPromptBanner, SearchMediaModal, QuickCurrentlyWatchingModal } from './components/common';
@@ -47,6 +48,29 @@ const WatchersHiveRedirect: React.FC = () => {
     const location = useLocation();
     const subpath = location.pathname.replace(/^\/watchers?-hive/, '');
     return <Navigate to={`/watch-hive${subpath}${location.search}`} replace />;
+};
+
+// Direct media alias redirector (/movie/:id or /tv/:id -> /watch-hive/details/:mediaType/:id)
+const MediaAliasRedirect: React.FC<{ mediaType: 'movie' | 'tv' }> = ({ mediaType }) => {
+    const { id } = useParams<{ id: string }>();
+    const location = useLocation();
+    return <Navigate to={`/watch-hive/details/${mediaType}/${id}${location.search}`} replace />;
+};
+
+// Direct user alias redirector (/user/:id -> /watch-hive/profile/:id)
+const UserAliasRedirect: React.FC = () => {
+    const { id } = useParams<{ id: string }>();
+    const location = useLocation();
+    return <Navigate to={`/watch-hive/profile/${id}${location.search}`} replace />;
+};
+
+// Synchronizes default route-level SEO metadata (<title>, canonical, robots) on navigation
+const RouteSeoSync: React.FC = () => {
+    const location = useLocation();
+    React.useEffect(() => {
+        applyRouteSeo(getRouteFallbackSeo(location.pathname));
+    }, [location.pathname]);
+    return null;
 };
 
 // App Routes Component
@@ -222,11 +246,7 @@ const AppRoutes: React.FC = () => {
                 />
                 <Route
                     path="/watch-hive/details/:mediaType/:tmdbId"
-                    element={
-                        <ProtectedRoute>
-                            <MovieDetailsPage />
-                        </ProtectedRoute>
-                    }
+                    element={<MovieDetailsPage />}
                 />
                 <Route path="/watch-hive/suggestions" element={<Navigate to="/watch-hive/entries?tab=suggestions" replace />} />
                 <Route path="/watch-hive/watchlist" element={<Navigate to="/watch-hive/entries?tab=watchlist" replace />} />
@@ -280,7 +300,10 @@ const AppRoutes: React.FC = () => {
                 <Route path="/rankings" element={<LegacyUrlRedirect />} />
                 <Route path="/rankings/:stackId" element={<LegacyUrlRedirect />} />
                 <Route path="/details/:mediaType/:tmdbId" element={<LegacyUrlRedirect />} />
+                <Route path="/movie/:id" element={<MediaAliasRedirect mediaType="movie" />} />
+                <Route path="/tv/:id" element={<MediaAliasRedirect mediaType="tv" />} />
                 <Route path="/profile/:id" element={<LegacyUrlRedirect />} />
+                <Route path="/user/:id" element={<UserAliasRedirect />} />
                 <Route path="/year-review" element={<LegacyUrlRedirect />} />
                 <Route path="/year-review/:year/:username" element={<LegacyUrlRedirect />} />
 
@@ -369,6 +392,7 @@ export const WatchHiveApp: React.FC = () => {
         <ErrorBoundary>
             <BrowserRouter>
                 <ScrollToTop />
+                <RouteSeoSync />
                 <UIProvider>
                     <AuthProvider>
                         <NotificationProvider>

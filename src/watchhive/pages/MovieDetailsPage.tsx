@@ -13,6 +13,7 @@ import { entriesApi, Entry } from '../services/entries.service';
 import { formatUserFriendlyError } from '../utils/errorHandler';
 import { shareCompletedWatch } from '../utils/shareHelper';
 import { episodesApi, ShowProgress, FriendShowProgress } from '../services/episodes.service';
+import { SITE_ORIGIN, useSeoMeta } from '../utils/seo';
 
 interface CastMember {
     id: number;
@@ -130,7 +131,7 @@ export const MovieDetailsPage: React.FC = () => {
     const { setPageTitle, setPageIcon } = useUI();
     const { alert, confirm } = useCustomAlert();
     const { watchlist, promptAddToWatchlist, removeFromList, isInWatchlist } = useWatchlist();
-    const { user } = useAuth();
+    const { user, isAuthenticated } = useAuth();
 
     const mediaType = (paramMediaType === 'tv' ? 'tv' : 'movie') as 'movie' | 'tv';
     const tmdbId = paramTmdbId ? parseInt(paramTmdbId, 10) : null;
@@ -151,6 +152,10 @@ export const MovieDetailsPage: React.FC = () => {
     const [completedSeasonNumber, setCompletedSeasonNumber] = useState<number | null>(null);
 
     const handleToggleEpisode = async (seasonNum: number, epNum: number, epId?: number, epName?: string) => {
+        if (!isAuthenticated) {
+            navigate('/watch-hive/signup');
+            return;
+        }
         if (!tmdbId || togglingEpisode) return;
         const key = `${seasonNum}-${epNum}`;
         setTogglingEpisode(key);
@@ -189,6 +194,10 @@ export const MovieDetailsPage: React.FC = () => {
     };
 
     const handleCatchUpToEpisode = async (seasonNum: number, epNum: number) => {
+        if (!isAuthenticated) {
+            navigate('/watch-hive/signup');
+            return;
+        }
         if (!tmdbId) return;
         const confirmed = await confirm(
             `This will mark all episodes from Season 1 Episode 1 up to S${seasonNum} E${epNum} as watched.`,
@@ -291,13 +300,15 @@ export const MovieDetailsPage: React.FC = () => {
             const endpoint = mediaType === 'movie' ? `/tmdb/movie/${tmdbId}` : `/tmdb/tv/${tmdbId}`;
             const [data, socialRes]: [any, any] = await Promise.all([
                 apiClient.get(endpoint),
-                entriesApi.getMediaSocial(tmdbId).catch(() => ({ userEntry: null, friendsEntries: [] }))
+                isAuthenticated
+                    ? entriesApi.getMediaSocial(tmdbId).catch(() => ({ userEntry: null, friendsEntries: [] }))
+                    : Promise.resolve({ userEntry: null, friendsEntries: [] })
             ]);
             setDetails(data);
 
-            if (socialRes?.userEntry) {
+            if (isAuthenticated && socialRes?.userEntry) {
                 setUserEntry(socialRes.userEntry);
-            } else {
+            } else if (isAuthenticated) {
                 // Resilient fallback: check user's watch entries directly for this TMDb ID
                 try {
                     const checkRes: any = await apiClient.get(`/entries/check/${tmdbId}`);
@@ -308,11 +319,11 @@ export const MovieDetailsPage: React.FC = () => {
                     // Ignore check failure
                 }
             }
-            if (socialRes?.friendsEntries) {
+            if (isAuthenticated && socialRes?.friendsEntries) {
                 setFriendsEntries(socialRes.friendsEntries);
             }
 
-            if (mediaType === 'tv') {
+            if (isAuthenticated && mediaType === 'tv') {
                 try {
                     const [prog, fProg] = await Promise.all([
                         episodesApi.getShowProgress(tmdbId).catch(() => null),
@@ -333,7 +344,7 @@ export const MovieDetailsPage: React.FC = () => {
         } finally {
             setLoading(false);
         }
-    }, [tmdbId, mediaType]);
+    }, [tmdbId, mediaType, isAuthenticated]);
 
     useEffect(() => {
         fetchDetails();
@@ -370,7 +381,44 @@ export const MovieDetailsPage: React.FC = () => {
         ? `https://image.tmdb.org/t/p/original${details.backdrop_path}`
         : posterUrl;
 
+    const seoOgImage = details?.backdrop_path
+        ? `https://image.tmdb.org/t/p/w1280${details.backdrop_path}`
+        : details?.poster_path
+        ? `https://image.tmdb.org/t/p/w780${details.poster_path}`
+        : undefined;
+
+    useSeoMeta(
+        details && tmdbId
+            ? {
+                  title: `${year ? `${title} (${year})` : title} — Ratings, Cast & Where to Watch | WatchersHive`,
+                  description:
+                      details.overview?.trim().slice(0, 220) ||
+                      `Track ${title} on WatchersHive — ratings, reviews, cast, and streaming platforms.`,
+                  canonicalPath: `/watch-hive/details/${mediaType}/${tmdbId}`,
+                  image: seoOgImage,
+                  imageAlt: `${title} on WatchersHive`,
+                  ogType: mediaType === 'tv' ? 'video.tv_show' : 'video.movie',
+                  keywords: `${title}, ${details.genres?.map((g) => g.name).join(', ') || ''}, WatchersHive, WatchHive, where to watch ${title}`,
+                  jsonLd: {
+                      '@context': 'https://schema.org',
+                      '@type': mediaType === 'tv' ? 'TVSeries' : 'Movie',
+                      url: `${SITE_ORIGIN}/watch-hive/details/${mediaType}/${tmdbId}`,
+                      name: title,
+                      datePublished: details.release_date || details.first_air_date || undefined,
+                      description: details.overview || undefined,
+                      image: seoOgImage,
+                      genre: details.genres?.map((g) => g.name) || [],
+                  },
+              }
+            : null,
+        [details, tmdbId, mediaType, title, year, seoOgImage]
+    );
+
     const handleStartWatching = async () => {
+        if (!isAuthenticated) {
+            navigate('/watch-hive/signup');
+            return;
+        }
         if (!tmdbId || isTransitioning) return;
 
         const confirmed = await confirm(
@@ -441,6 +489,10 @@ export const MovieDetailsPage: React.FC = () => {
     };
 
     const handleWatchlistToggle = async () => {
+        if (!isAuthenticated) {
+            navigate('/watch-hive/signup');
+            return;
+        }
         if (!tmdbId) return;
         try {
             const suggestedByUserId = resolvedSuggestedByUserId;
@@ -497,7 +549,7 @@ export const MovieDetailsPage: React.FC = () => {
         } else if (window.history.length > 2) {
             navigate(-1);
         } else {
-            navigate('/watch-hive/entries?tab=watching');
+            navigate(isAuthenticated ? '/watch-hive/entries?tab=watching' : '/watch-hive');
         }
     };
 
@@ -514,7 +566,7 @@ export const MovieDetailsPage: React.FC = () => {
             animate={{ opacity: 1, y: 0, transition: { duration: 0.35, ease: [0.25, 0.46, 0.45, 0.94] } }}
             exit={{ opacity: 0, y: 0, transition: { duration: 0.35, ease: [0.4, 0, 0.2, 1] } }}
             onScroll={handleScroll}
-            className="fixed inset-y-0 right-0 left-0 md:left-[256px] z-[100] flex flex-col bg-[#FFF9F0] overflow-y-auto no-scrollbar font-display pb-40 md:pb-24"
+            className={`fixed inset-y-0 right-0 left-0 ${isAuthenticated ? 'md:left-[256px]' : 'md:left-0'} z-[100] flex flex-col bg-[#FFF9F0] overflow-y-auto no-scrollbar font-display pb-40 md:pb-24`}
         >
             {/* Sticky Navigation Bar — with round arrow_back_ios button */}
             <div
@@ -637,6 +689,10 @@ export const MovieDetailsPage: React.FC = () => {
                                         {userEntry?.isWatching ? (
                                             <button
                                                 onClick={() => {
+                                                    if (!isAuthenticated) {
+                                                        navigate('/watch-hive/signup');
+                                                        return;
+                                                    }
                                                     setIsCompletingWatch(true);
                                                     setView('log');
                                                 }}
@@ -648,6 +704,10 @@ export const MovieDetailsPage: React.FC = () => {
                                         ) : userEntry ? (
                                             <button
                                                 onClick={() => {
+                                                    if (!isAuthenticated) {
+                                                        navigate('/watch-hive/signup');
+                                                        return;
+                                                    }
                                                     setIsCompletingWatch(false);
                                                     setView('log');
                                                 }}
@@ -659,6 +719,10 @@ export const MovieDetailsPage: React.FC = () => {
                                         ) : (
                                             <button
                                                 onClick={() => {
+                                                    if (!isAuthenticated) {
+                                                        navigate('/watch-hive/signup');
+                                                        return;
+                                                    }
                                                     setIsCompletingWatch(false);
                                                     setView('log');
                                                 }}
@@ -670,7 +734,13 @@ export const MovieDetailsPage: React.FC = () => {
                                         )}
 
                                         <button
-                                            onClick={() => setView('suggest')}
+                                            onClick={() => {
+                                                if (!isAuthenticated) {
+                                                    navigate('/watch-hive/signup');
+                                                    return;
+                                                }
+                                                setView('suggest');
+                                            }}
                                             className="px-5 py-2.5 rounded-2xl text-[11px] font-black uppercase tracking-widest bg-[#FFF9F0] text-[#2D2926] border border-[#ffb700]/15 hover:bg-[#ffb700]/10 flex items-center gap-2 transition-all shadow-xs"
                                         >
                                             <span className="material-symbols-outlined text-[18px] text-[#ffb700]">send</span>

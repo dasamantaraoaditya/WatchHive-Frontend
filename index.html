@@ -4,26 +4,113 @@
 <head>
   <meta charset="UTF-8" />
   <link rel="icon" type="image/png" href="/src/watchhive/assets/images/watchhive-logo.png" />
-  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover, maximum-scale=1" />
-  <meta name="description" content="WatchersHive — Track every movie, anime, K-drama, and TV series you watch. Rate, review, and discover with a community of fellow watchers." />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+  <meta name="description" content="WatchersHive (WatchHive) — Track every movie, anime, K-drama, and TV series you watch. Rate with half-stars, track episodes, rank lists, discover MindLens insights, and share with friends." />
+  <meta name="keywords" content="WatchersHive, WatchHive, movie tracker, TV series tracker, anime tracker, K-drama tracker, episode tracker, watchlist app, MindLens, film diary, movie ratings, ranked stacks" />
+  <meta name="author" content="WatchersHive" />
+  <meta name="application-name" content="WatchersHive" />
+  <meta name="robots" content="index, follow, max-image-preview:large, max-snippet:-1, max-video-preview:-1" />
   <meta name="theme-color" content="#ffb700" />
-  <title>WatchersHive — Track Movies, Anime, K-Drama & Series</title>
+  <title>WatchersHive — Track Movies, Anime, K-Drama & TV Series</title>
   <link rel="canonical" href="https://www.watchershive.com/" />
 
   <!-- OpenGraph / Facebook / WhatsApp / iMessage -->
   <meta property="og:type" content="website" />
   <meta property="og:url" content="https://www.watchershive.com/" />
-  <meta property="og:title" content="WatchersHive — Track Movies, Anime, K-Drama & Series" />
-  <meta property="og:description" content="Track every movie, anime, K-drama, and TV series you watch. Rate, review, and discover with a community of fellow watchers." />
-  <meta property="og:image" content="https://www.watchershive.com/icons/icon-512x512.png" />
+  <meta property="og:title" content="WatchersHive — Track Movies, Anime, K-Drama & TV Series" />
+  <meta property="og:description" content="Track every movie, anime, K-drama, and TV series you watch. Rate, rank, explore MindLens insights, and share with a community of fellow watchers." />
+  <meta property="og:image" content="https://www.watchershive.com/og-banner.png" />
+  <meta property="og:image:width" content="1200" />
+  <meta property="og:image:height" content="630" />
+  <meta property="og:image:alt" content="WatchersHive — Social Movie, TV, Anime & K-Drama Tracker" />
   <meta property="og:site_name" content="WatchersHive" />
+  <meta property="og:locale" content="en_US" />
 
   <!-- Twitter / X -->
   <meta name="twitter:card" content="summary_large_image" />
   <meta name="twitter:url" content="https://www.watchershive.com/" />
-  <meta name="twitter:title" content="WatchersHive — Track Movies, Anime, K-Drama & Series" />
-  <meta name="twitter:description" content="Track every movie, anime, K-drama, and TV series you watch. Rate, review, and discover with a community of fellow watchers." />
-  <meta name="twitter:image" content="https://www.watchershive.com/icons/icon-512x512.png" />
+  <meta name="twitter:title" content="WatchersHive — Track Movies, Anime, K-Drama & TV Series" />
+  <meta name="twitter:description" content="Track every movie, anime, K-drama, and TV series you watch. Rate, rank, explore MindLens insights, and share with friends." />
+  <meta name="twitter:image" content="https://www.watchershive.com/og-banner.png" />
+
+  <!-- Mobile App Links & Smart Banner -->
+  <meta property="al:ios:url" content="watchershive://" />
+  <meta property="al:ios:app_store_id" content="6824903815" />
+  <meta property="al:ios:app_name" content="WatchersHive" />
+  <meta property="al:android:url" content="watchershive://" />
+  <meta property="al:android:package" content="com.watchhive.watchhive_mobile" />
+  <meta property="al:android:app_name" content="WatchersHive" />
+  <meta property="al:web:url" content="https://www.watchershive.com/" />
+
+  <script id="watchhive-base-jsonld" type="application/ld+json">
+    {
+      "@context": "https://schema.org",
+      "@graph": [
+        {
+          "@type": "Organization",
+          "@id": "https://www.watchershive.com/#organization",
+          "name": "WatchersHive",
+          "alternateName": ["WatchHive", "Watchers Hive"],
+          "url": "https://www.watchershive.com",
+          "logo": {
+            "@type": "ImageObject",
+            "url": "https://www.watchershive.com/icons/icon-512x512.png",
+            "width": 512,
+            "height": 512
+          },
+          "contactPoint": {
+            "@type": "ContactPoint",
+            "email": "watchershive@gmail.com",
+            "contactType": "customer support"
+          },
+          "sameAs": [
+            "https://apps.apple.com/app/watchershive/id6824903815",
+            "https://play.google.com/store/apps/details?id=com.watchhive.watchhive_mobile"
+          ]
+        },
+        {
+          "@type": "WebSite",
+          "@id": "https://www.watchershive.com/#website",
+          "url": "https://www.watchershive.com",
+          "name": "WatchersHive",
+          "alternateName": ["WatchHive", "Watchers Hive"],
+          "publisher": { "@id": "https://www.watchershive.com/#organization" },
+          "potentialAction": {
+            "@type": "SearchAction",
+            "target": {
+              "@type": "EntryPoint",
+              "urlTemplate": "https://www.watchershive.com/watch-hive/search?q={search_term_string}"
+            },
+            "query-input": "required name=search_term_string"
+          }
+        },
+        {
+          "@type": "SoftwareApplication",
+          "@id": "https://www.watchershive.com/#app",
+          "name": "WatchersHive",
+          "alternateName": ["WatchHive", "WatchersHive Mobile"],
+          "applicationCategory": "EntertainmentApplication",
+          "operatingSystem": "Web, iOS, Android",
+          "url": "https://www.watchershive.com",
+          "downloadUrl": [
+            "https://apps.apple.com/app/watchershive/id6824903815",
+            "https://play.google.com/store/apps/details?id=com.watchhive.watchhive_mobile"
+          ],
+          "installUrl": [
+            "https://apps.apple.com/app/watchershive/id6824903815",
+            "https://play.google.com/store/apps/details?id=com.watchhive.watchhive_mobile",
+            "https://www.watchershive.com/watch-hive/signup"
+          ],
+          "offers": {
+            "@type": "Offer",
+            "price": "0",
+            "priceCurrency": "USD"
+          },
+          "description": "Track every movie, anime, K-drama, and TV series you watch. Rate, curate ranked stacks, explore MindLens insights, and share year-end reviews."
+        }
+      ]
+    }
+  </script>
 
   <link rel="manifest" href="/manifest.json" />
   <meta name="apple-mobile-web-app-capable" content="yes" />
@@ -32,7 +119,7 @@
   <meta http-equiv="X-Content-Type-Options" content="nosniff" />
 
   <meta name="apple-mobile-web-app-title" content="WatchersHive" />
-  <meta name="apple-itunes-app" content="app-id=6824903815, app-argument=https://watchershive.com/" />
+  <meta name="apple-itunes-app" content="app-id=6824903815, app-argument=https://www.watchershive.com/" />
   <link rel="apple-touch-icon" href="/icons/icon-192x192.png" />
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
@@ -84,6 +171,20 @@
     </div>
   </div>
   <script type="module" src="/src/main.tsx"></script>
+  <noscript>
+    <div style="max-width: 720px; margin: 40px auto; padding: 24px; font-family: Inter, system-ui, sans-serif; background: #FFF9F0; color: #2D2926;">
+      <h1>WatchersHive — Track Movies, TV Series, Anime &amp; K-Dramas</h1>
+      <p>WatchersHive (WatchHive) is your ad-free social cinema diary across Web, iOS, and Android. Log watches, rate with half-stars, track episodes, curate ranked stacks, explore MindLens insights, and share year-end reviews.</p>
+      <p>
+        <a href="https://apps.apple.com/app/watchershive/id6824903815">Download WatchersHive on Apple App Store</a> ·
+        <a href="https://play.google.com/store/apps/details?id=com.watchhive.watchhive_mobile">Get WatchersHive on Google Play</a> ·
+        <a href="/watch-hive/signup">Join Free on Web</a> ·
+        <a href="/watch-hive/support">Support</a> ·
+        <a href="/watch-hive/privacy">Privacy Policy</a> ·
+        <a href="/watch-hive/terms">Terms of Service</a>
+      </p>
+    </div>
+  </noscript>
 </body>
 
 </html>

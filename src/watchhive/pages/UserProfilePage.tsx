@@ -16,6 +16,7 @@ import { formatUserFriendlyError } from '../utils/errorHandler';
 import { resolveAvatarUrl } from '../components/common/Avatar';
 import { AvatarLightboxModal, BadgeModal, StreakBadge, RankingsSkeleton } from '../components/common';
 import { ShareRankingModal } from '../components/stacks/ShareRankingModal';
+import { SITE_ORIGIN, useSeoMeta } from '../utils/seo';
 
 export const UserProfilePage: React.FC = () => {
     const { id } = useParams<{ id: string }>();
@@ -62,6 +63,46 @@ export const UserProfilePage: React.FC = () => {
     const [shareStackTarget, setShareStackTarget] = useState<List | null>(null);
     const [avatarError, setAvatarError] = useState(false);
     const [isAvatarModalOpen, setIsAvatarModalOpen] = useState(false);
+
+    const isProfilePrivate = Boolean(profileUser?.isPrivate || (profileUser?.privacyLevel && profileUser.privacyLevel !== 'PUBLIC'));
+    const profileLabel = profileUser
+        ? profileUser.displayName
+            ? `${profileUser.displayName} (@${profileUser.username})`
+            : `@${profileUser.username}`
+        : 'Watcher Profile';
+
+    useSeoMeta(
+        profileUser
+            ? {
+                  title: isProfilePrivate
+                      ? 'Watcher Profile — WatchersHive'
+                      : `${profileLabel} — Cinema Profile & Rankings | WatchersHive`,
+                  description: isProfilePrivate
+                      ? 'Connect with fellow movie, series, anime, and K-drama watchers on WatchersHive.'
+                      : profileUser.bio?.trim() ||
+                        `Explore ${profileLabel}'s watched movies, TV series, ratings, and ranked stacks on WatchersHive.`,
+                  canonicalPath: `/watch-hive/profile/${encodeURIComponent(profileUser.username)}`,
+                  image: isProfilePrivate ? undefined : resolveAvatarUrl(profileUser.profilePictureUrl) || undefined,
+                  imageAlt: isProfilePrivate ? 'WatchersHive' : `${profileLabel} on WatchersHive`,
+                  ogType: 'profile',
+                  noindex: isProfilePrivate,
+                  jsonLd: isProfilePrivate
+                      ? undefined
+                      : {
+                            '@context': 'https://schema.org',
+                            '@type': 'ProfilePage',
+                            url: `${SITE_ORIGIN}/watch-hive/profile/${encodeURIComponent(profileUser.username)}`,
+                            name: `${profileLabel} on WatchersHive`,
+                            mainEntity: {
+                                '@type': 'Person',
+                                name: profileUser.displayName || profileUser.username,
+                                alternateName: `@${profileUser.username}`,
+                            },
+                        },
+              }
+            : null,
+        [profileUser, isProfilePrivate, profileLabel]
+    );
 
     useEffect(() => {
         setAvatarError(false);

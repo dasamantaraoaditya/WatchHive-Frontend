@@ -1,7 +1,14 @@
 import React, { useEffect } from 'react';
 import { PageLayout } from '../components/layout';
+import { useSeoMeta } from '../utils/seo';
 
 export const PrivacyPolicyPage: React.FC = () => {
+    useSeoMeta({
+        title: 'Privacy Policy — WatchersHive',
+        description:
+            'Read how WatchersHive protects your watch history, MindLens metrics, and account visibility controls across Web, iOS, and Android.',
+        canonicalPath: '/watch-hive/privacy',
+    }, []);
     useEffect(() => {
         window.scrollTo(0, 0);
     }, []);

@@ -1,7 +1,33 @@
 {
     "rewrites": [
         {
-            "source": "/((?!\\.well-known/|docs/).*)",
+            "source": "/sitemap.xml",
+            "destination": "/api/sitemap"
+        },
+        {
+            "source": "/",
+            "has": [
+                {
+                    "type": "header",
+                    "key": "user-agent",
+                    "value": ".*(Googlebot|Google-InspectionTool|Bingbot|Slurp|DuckDuckBot|Baiduspider|YandexBot|Applebot|facebookexternalhit|Facebot|Twitterbot|WhatsApp|Discordbot|Slackbot|LinkedInBot|TelegramBot|Pinterest|Embedly|SkypeUriPreview|redditbot|GPTBot|OAI-SearchBot|ChatGPT-User|ClaudeBot|anthropic-ai|PerplexityBot|bingpreview|rogerbot).*"
+                }
+            ],
+            "destination": "/api/seo-render?path=/"
+        },
+        {
+            "source": "/:path((?!api/|\\.well-known/|docs/|icons/|assets/|robots\\.txt|sitemap\\.xml|manifest\\.json|sw\\.js|workbox-.*|registerSW\\.js|og-banner\\.png|favicon\\.ico).*)",
+            "has": [
+                {
+                    "type": "header",
+                    "key": "user-agent",
+                    "value": ".*(Googlebot|Google-InspectionTool|Bingbot|Slurp|DuckDuckBot|Baiduspider|YandexBot|Applebot|facebookexternalhit|Facebot|Twitterbot|WhatsApp|Discordbot|Slackbot|LinkedInBot|TelegramBot|Pinterest|Embedly|SkypeUriPreview|redditbot|GPTBot|OAI-SearchBot|ChatGPT-User|ClaudeBot|anthropic-ai|PerplexityBot|bingpreview|rogerbot).*"
+                }
+            ],
+            "destination": "/api/seo-render?path=/:path"
+        },
+        {
+            "source": "/((?!api/|\\.well-known/|docs/|robots\\.txt|sitemap\\.xml|manifest\\.json|og-banner\\.png).*)",
             "destination": "/index.html"
         }
     ],
@@ -42,6 +68,15 @@
                 {
                     "key": "Content-Type",
                     "value": "application/json"
+                }
+            ]
+        },
+        {
+            "source": "/og-banner\\.png",
+            "headers": [
+                {
+                    "key": "Cache-Control",
+                    "value": "public, max-age=86400, s-maxage=604800"
                 }
             ]
         }

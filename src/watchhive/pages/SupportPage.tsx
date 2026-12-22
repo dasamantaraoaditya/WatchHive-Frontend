@@ -3,6 +3,7 @@ import { Link } from 'react-router-dom';
 import { PageLayout } from '../components/layout';
 import { useAuth } from '../contexts';
 import whLogo from '../assets/images/watchhive-logo.png';
+import { ANDROID_STORE_URL, IOS_STORE_URL, useSeoMeta } from '../utils/seo';
 
 export type SupportCategory = 'bug' | 'movieData' | 'feature' | 'account' | 'other';
 
@@ -55,6 +56,34 @@ const CATEGORIES: CategoryOption[] = [
 export const SUPPORT_EMAIL = 'watchershive@gmail.com';
 
 export const SupportPage: React.FC = () => {
+    useSeoMeta({
+        title: 'Support & Help Center — WatchersHive',
+        description:
+            'Get help with WatchersHive on Web, iOS, and Android. Browse FAQs, report bugs or missing title data, and download the native apps.',
+        canonicalPath: '/watch-hive/support',
+        jsonLd: {
+            '@context': 'https://schema.org',
+            '@type': 'FAQPage',
+            mainEntity: [
+                {
+                    '@type': 'Question',
+                    name: 'Is WatchersHive free to use?',
+                    acceptedAnswer: {
+                        '@type': 'Answer',
+                        text: 'Yes. WatchersHive is free and ad-free across Web PWA, Apple App Store, and Google Play.',
+                    },
+                },
+                {
+                    '@type': 'Question',
+                    name: 'Where can I download the WatchersHive mobile apps?',
+                    acceptedAnswer: {
+                        '@type': 'Answer',
+                        text: `Download WatchersHive on the Apple App Store (${IOS_STORE_URL}) or Google Play (${ANDROID_STORE_URL}).`,
+                    },
+                },
+            ],
+        },
+    }, []);
     const { user, isAuthenticated } = useAuth();
     const [selectedCategory, setSelectedCategory] = useState<SupportCategory>('bug');
     const [subject, setSubject] = useState('');

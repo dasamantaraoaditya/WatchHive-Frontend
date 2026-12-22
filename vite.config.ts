@@ -27,6 +27,7 @@ export default defineConfig({
                 cleanupOutdatedCaches: true,
                 navigateFallback: 'index.html',
                 navigateFallbackAllowlist: [/^\//],
+                navigateFallbackDenylist: [/^\/api\//, /^\/\.well-known\//, /^\/docs\//, /^\/sitemap\.xml$/, /^\/robots\.txt$/],
                 runtimeCaching: [
                     {
                         urlPattern: /^https:\/\/fonts\.googleapis\.com\/.*/i,

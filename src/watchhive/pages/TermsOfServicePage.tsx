@@ -1,8 +1,15 @@
 import React, { useEffect } from 'react';
 import { PageLayout } from '../components/layout';
 import { Link } from 'react-router-dom';
+import { useSeoMeta } from '../utils/seo';
 
 export const TermsOfServicePage: React.FC = () => {
+    useSeoMeta({
+        title: 'Terms of Service — WatchersHive',
+        description:
+            'Review the WatchersHive Terms of Service, community standards, and TMDb API attribution.',
+        canonicalPath: '/watch-hive/terms',
+    }, []);
     useEffect(() => {
         window.scrollTo(0, 0);
     }, []);
