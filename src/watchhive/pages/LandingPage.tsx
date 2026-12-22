@@ -13,7 +13,7 @@ export const LandingPage: React.FC = () => {
     useSeoMeta({
         title: 'WatchersHive — Track Movies, Anime, K-Drama & TV Series',
         description:
-            'WatchersHive (WatchHive) is your ad-free social cinema diary. Track movies, TV episodes, anime, and K-dramas, rate with half-stars, curate ranked stacks, explore MindLens insights, and share year-end reviews on Web, iOS & Android.',
+            'WatchersHive (WatchHive) is your ad-free social cinema diary. Track movies, TV episodes, anime, and K-dramas, share reviews and ratings, follow the social feed with cinema news, curate ranked stacks, explore MindLens insights, and share year-end reviews on Web, iOS & Android.',
         canonicalPath: '/',
         keywords:
             'WatchersHive, WatchHive, movie tracker, TV series tracker, anime tracker, K-drama tracker, episode tracker, watchlist app, MindLens, ranked stacks',
@@ -416,8 +416,8 @@ export const LandingPage: React.FC = () => {
                             <span className="material-symbols-outlined text-[18px] sm:text-[20px]" style={{ fontVariationSettings: "'FILL' 1" }}>star</span>
                         </div>
                         <div className="min-w-0">
-                            <span className="text-xs font-black text-stone-950 block leading-tight">10-Point Scale</span>
-                            <span className="text-[11px] font-medium text-stone-600 block leading-tight mt-0.5">Half-star precision</span>
+                            <span className="text-xs font-black text-stone-950 block leading-tight">Reviews & Ratings</span>
+                            <span className="text-[11px] font-medium text-stone-600 block leading-tight mt-0.5">Social feed + news</span>
                         </div>
                     </div>
 
@@ -499,7 +499,7 @@ export const LandingPage: React.FC = () => {
                                     Log Any Film with 10-Point Star Precision
                                 </h3>
                                 <p className="text-sm text-stone-700 font-medium leading-relaxed">
-                                    Standard 5-star ratings flatten your opinions. WatchersHive gives you a 10-point rating scale with half-star increments (0.5 to 10.0), co-watching tags, custom mood tags, and private reflections.
+                                    Share honest reviews, detailed 10-point ratings, co-watching tags, and reflections right to a social feed packed with curated cinema news.
                                 </p>
 
                                 <div className="space-y-2 pt-1 sm:pt-2">

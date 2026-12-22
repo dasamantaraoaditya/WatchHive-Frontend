@@ -28,7 +28,7 @@ function buildFallbackMeta(rawPath) {
     return {
         title: 'WatchersHive — Track Movies, Anime, K-Drama & TV Series',
         description:
-            'WatchersHive (WatchHive) is your ad-free social cinema diary. Track movies, TV episodes, anime, and K-dramas, rate with half-stars, rank lists, and share year-end reviews on Web, iOS & Android.',
+            'WatchersHive (WatchHive) is your ad-free social cinema diary. Track movies, TV episodes, anime, and K-dramas, share reviews and ratings, follow the social feed with cinema news, rank lists, and share year-end reviews on Web, iOS & Android.',
         canonicalUrl,
         image: `${SITE_ORIGIN}/og-banner.png`,
         imageAlt: 'WatchersHive — Track Movies, Anime, K-Drama & TV Series',
