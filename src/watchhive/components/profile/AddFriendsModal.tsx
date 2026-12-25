@@ -17,7 +17,9 @@ export const AddFriendsModal: React.FC<AddFriendsModalProps> = ({ isOpen, onClos
     const [suggestedUsers, setSuggestedUsers] = useState<User[]>([]);
     const [loadingSuggestions, setLoadingSuggestions] = useState(false);
     const [followingMap, setFollowingMap] = useState<Record<string, boolean>>({});
+    const [requestedMap, setRequestedMap] = useState<Record<string, boolean>>({});
     const [loadingFollowMap, setLoadingFollowMap] = useState<Record<string, boolean>>({});
+    const [followError, setFollowError] = useState<string | null>(null);
     const [copied, setCopied] = useState(false);
     const seenIdsRef = useRef<Set<string>>(new Set());
 
@@ -100,19 +102,26 @@ export const AddFriendsModal: React.FC<AddFriendsModalProps> = ({ isOpen, onClos
     };
 
     const handleToggleFollow = async (targetUser: User) => {
-        const isCurrentlyFollowing = !!followingMap[targetUser.id];
+        const isCurrentlyFollowing = followingMap[targetUser.id] ?? Boolean(targetUser.isFollowing);
+        const isCurrentlyRequested = requestedMap[targetUser.id] ?? Boolean(targetUser.isRequested);
+        setFollowError(null);
         setLoadingFollowMap(prev => ({ ...prev, [targetUser.id]: true }));
 
         try {
-            if (isCurrentlyFollowing) {
+            if (isCurrentlyFollowing || isCurrentlyRequested) {
                 await followsService.unfollowUser(targetUser.id);
                 setFollowingMap(prev => ({ ...prev, [targetUser.id]: false }));
+                setRequestedMap(prev => ({ ...prev, [targetUser.id]: false }));
             } else {
-                await followsService.followUser(targetUser.id);
-                setFollowingMap(prev => ({ ...prev, [targetUser.id]: true }));
+                const res = await followsService.followUser(targetUser.id);
+                const inferredPrivate = targetUser.privacyLevel === 'FOLLOWERS_ONLY' || targetUser.privacyLevel === 'PRIVATE' || Boolean(targetUser.isPrivate);
+                const isReq = res?.status ? res.status === 'requested' : inferredPrivate;
+                setFollowingMap(prev => ({ ...prev, [targetUser.id]: !isReq }));
+                setRequestedMap(prev => ({ ...prev, [targetUser.id]: isReq }));
             }
-        } catch (err) {
+        } catch (err: any) {
             console.error('Failed to toggle follow', err);
+            setFollowError(err?.response?.data?.error || 'Failed to update follow status. Please try again.');
         } finally {
             setLoadingFollowMap(prev => ({ ...prev, [targetUser.id]: false }));
         }
@@ -266,8 +275,12 @@ export const AddFriendsModal: React.FC<AddFriendsModalProps> = ({ isOpen, onClos
                             </div>
                         ) : (
                             <div className="space-y-2">
+                                {followError && (
+                                    <p className="text-xs font-semibold text-rose-600 px-1">{followError}</p>
+                                )}
                                 {suggestedUsers.slice(0, 5).map(u => {
-                                    const isFollowing = !!followingMap[u.id];
+                                    const isFollowing = followingMap[u.id] ?? Boolean(u.isFollowing);
+                                    const isRequested = requestedMap[u.id] ?? Boolean(u.isRequested);
                                     const isLoadingFollow = !!loadingFollowMap[u.id];
 
                                     return (
@@ -296,18 +309,21 @@ export const AddFriendsModal: React.FC<AddFriendsModalProps> = ({ isOpen, onClos
                                             </div>
 
                                             <button
+                                                type="button"
                                                 onClick={() => handleToggleFollow(u)}
                                                 disabled={isLoadingFollow}
-                                                className={`px-3 py-1.5 rounded-xl text-xs font-bold transition-all flex items-center gap-1 shadow-sm shrink-0 ${
+                                                className={`px-3 py-1.5 rounded-xl text-xs font-bold transition-all flex items-center gap-1 shadow-sm shrink-0 cursor-pointer ${
                                                     isFollowing
                                                         ? 'bg-slate-100 text-slate-700 hover:bg-slate-200'
+                                                        : isRequested
+                                                        ? 'bg-amber-50 text-amber-800 border border-amber-200 hover:bg-rose-50 hover:text-rose-700'
                                                         : 'bg-[#ffb700] hover:bg-[#ffaa00] text-[#2D2926]'
                                                 }`}
                                             >
                                                 <span className="material-symbols-outlined text-sm">
-                                                    {isFollowing ? 'check' : 'person_add'}
+                                                    {isFollowing ? 'check' : isRequested ? 'hourglass_top' : 'person_add'}
                                                 </span>
-                                                {isFollowing ? 'Following' : 'Follow'}
+                                                {isFollowing ? 'Following' : isRequested ? 'Requested' : 'Follow'}
                                             </button>
                                         </div>
                                     );

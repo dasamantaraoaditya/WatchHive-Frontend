@@ -426,7 +426,13 @@ export const SearchUsersPage: React.FC = () => {
             if (originalFollowing || originalRequested) {
                 await userService.unfollowUser(userId);
             } else {
-                await userService.followUser(userId);
+                const res = await userService.followUser(userId);
+                if (res?.status === 'requested' || res?.status === 'following') {
+                    const resolvedFollowing = res.status === 'following';
+                    const resolvedRequested = res.status === 'requested';
+                    setUserResults(prev => prev.map(u => u.id === userId ? { ...u, isFollowing: resolvedFollowing, isRequested: resolvedRequested } : u));
+                    setSuggestedUsers(prev => prev.map(u => u.id === userId ? { ...u, isFollowing: resolvedFollowing, isRequested: resolvedRequested } : u));
+                }
             }
         } catch (err) {
             console.error('Follow toggle error:', err);
@@ -999,18 +1005,25 @@ export const SearchUsersPage: React.FC = () => {
 
                                         <button
                                             type="button"
+                                            onMouseDown={(e) => e.stopPropagation()}
+                                            onMouseEnter={() => setHoveredRequestedUserId(user.id)}
+                                            onMouseLeave={() => setHoveredRequestedUserId(null)}
                                             onClick={(e) => handleFollowToggle(e, user)}
                                             disabled={followingLoadingMap[user.id]}
                                             className={`w-full mt-3 py-1.5 rounded-xl font-black text-[11px] uppercase tracking-wider transition-all cursor-pointer ${
                                                 user.isFollowing
                                                     ? 'bg-slate-100 text-slate-600 hover:bg-slate-200'
-                                                    : 'bg-[#ffb700] text-black shadow-sm hover:brightness-105'
+                                                    : user.isRequested
+                                                    ? 'bg-amber-50 text-amber-700 hover:bg-rose-50 hover:text-rose-600 border border-amber-200'
+                                                    : 'bg-[#ffb700] text-[#2D2926] shadow-sm hover:brightness-105'
                                             }`}
                                         >
                                             {followingLoadingMap[user.id] ? (
                                                 <BeeSpinner size="sm" />
                                             ) : user.isFollowing ? (
                                                 'Following'
+                                            ) : user.isRequested ? (
+                                                hoveredRequestedUserId === user.id ? 'Cancel ✕' : 'Requested 🔒'
                                             ) : (
                                                 'Follow'
                                             )}

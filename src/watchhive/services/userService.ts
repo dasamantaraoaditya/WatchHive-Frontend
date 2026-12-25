@@ -14,8 +14,8 @@ export const userService = {
         return apiClient.put<User>('/users/me', data);
     },
 
-    async followUser(userId: string): Promise<void> {
-        await apiClient.post(`/follows/${userId}`);
+    async followUser(userId: string): Promise<{ message?: string; status?: 'following' | 'requested' }> {
+        return await apiClient.post<{ message?: string; status?: 'following' | 'requested' }>(`/follows/${userId}`);
     },
 
     async unfollowUser(userId: string): Promise<void> {

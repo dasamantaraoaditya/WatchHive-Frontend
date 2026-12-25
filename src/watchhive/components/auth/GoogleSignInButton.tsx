@@ -60,18 +60,76 @@ export const GoogleSignInButton: React.FC<GoogleSignInButtonProps> = ({
             return;
         }
 
+        let cancelled = false;
+
         // Check if already loaded
         if (window.google?.accounts?.id) {
             setScriptLoaded(true);
             return;
         }
 
-        const existingScript = document.getElementById('google-identity-script');
+        const markLoaded = () => {
+            if (!cancelled && window.google?.accounts?.id) {
+                setScriptLoaded(true);
+            } else if (!cancelled) {
+                setScriptError(true);
+                errorRef.current('Google Sign-In failed to initialize. Please continue with email code.');
+            }
+        };
+
+        const markError = () => {
+            if (!cancelled) {
+                setScriptError(true);
+                errorRef.current('Failed to load Google Sign-In script.');
+            }
+        };
+
+        const existingScript = document.getElementById('google-identity-script') as HTMLScriptElement | null;
         if (existingScript) {
-            // Script tag exists but hasn't loaded yet, listen for it
-            existingScript.addEventListener('load', () => setScriptLoaded(true));
-            existingScript.addEventListener('error', () => setScriptError(true));
-            return;
+            if (existingScript.dataset.gsiState === 'loaded') {
+                markLoaded();
+                return;
+            }
+            if (existingScript.dataset.gsiState === 'error') {
+                markError();
+                return;
+            }
+
+            const onLoad = () => {
+                existingScript.dataset.gsiState = 'loaded';
+                markLoaded();
+            };
+            const onErr = () => {
+                existingScript.dataset.gsiState = 'error';
+                markError();
+            };
+
+            existingScript.addEventListener('load', onLoad);
+            existingScript.addEventListener('error', onErr);
+
+            // Fallback poll in case the script finished loading before listeners attached
+            const pollTimer = window.setInterval(() => {
+                if (window.google?.accounts?.id) {
+                    existingScript.dataset.gsiState = 'loaded';
+                    window.clearInterval(pollTimer);
+                    markLoaded();
+                }
+            }, 150);
+
+            const timeoutTimer = window.setTimeout(() => {
+                window.clearInterval(pollTimer);
+                if (!window.google?.accounts?.id) {
+                    markError();
+                }
+            }, 6000);
+
+            return () => {
+                cancelled = true;
+                existingScript.removeEventListener('load', onLoad);
+                existingScript.removeEventListener('error', onErr);
+                window.clearInterval(pollTimer);
+                window.clearTimeout(timeoutTimer);
+            };
         }
 
         const script = document.createElement('script');
@@ -79,12 +137,27 @@ export const GoogleSignInButton: React.FC<GoogleSignInButtonProps> = ({
         script.src = 'https://accounts.google.com/gsi/client';
         script.async = true;
         script.defer = true;
-        script.onload = () => setScriptLoaded(true);
+        script.dataset.gsiState = 'loading';
+        script.onload = () => {
+            script.dataset.gsiState = 'loaded';
+            markLoaded();
+        };
         script.onerror = () => {
-            setScriptError(true);
-            errorRef.current('Failed to load Google Sign-In script.');
+            script.dataset.gsiState = 'error';
+            markError();
         };
         document.head.appendChild(script);
+
+        const timeoutTimer = window.setTimeout(() => {
+            if (!window.google?.accounts?.id && script.dataset.gsiState === 'loading') {
+                markError();
+            }
+        }, 6000);
+
+        return () => {
+            cancelled = true;
+            window.clearTimeout(timeoutTimer);
+        };
     }, []);
 
     // Initialize and render the Google button once script is loaded and DOM is ready

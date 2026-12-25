@@ -249,7 +249,7 @@ export const SmartSuggestDeckModal: React.FC<SmartSuggestDeckModalProps> = ({
                         <div className="w-full flex flex-col items-center animate-[slide-up_0.25s_cubic-bezier(0.16,1,0.3,1)]">
                             {/* Poster Card */}
                             <div
-                                className="relative w-full max-w-[340px] sm:max-w-[360px] aspect-[2/3] max-h-[360px] sm:max-h-[400px] rounded-3xl overflow-hidden shadow-2xl border-2 border-white/80 cursor-pointer group"
+                                className="relative w-full max-w-[340px] sm:max-w-[360px] aspect-[2/3] max-h-[360px] sm:max-h-[400px] rounded-3xl overflow-hidden shadow-2xl border-2 border-white/80 bg-[#2D2926] cursor-pointer group"
                                 onClick={() => handleNavigateDetails(currentItem)}
                             >
                                 <img
@@ -282,13 +282,13 @@ export const SmartSuggestDeckModal: React.FC<SmartSuggestDeckModalProps> = ({
                                 </div>
 
                                 {/* Bottom Poster Gradient */}
-                                <div className="absolute inset-x-0 bottom-0 h-32 bg-gradient-to-t from-black/90 via-black/40 to-transparent pointer-events-none" />
+                                <div className="absolute inset-x-0 bottom-0 h-36 bg-gradient-to-t from-black/95 via-black/65 to-transparent pointer-events-none" />
 
-                                <div className="absolute bottom-3 left-3 right-3 text-white pointer-events-none">
-                                    <h4 className="text-xl font-black leading-tight drop-shadow-md line-clamp-2">
+                                <div className="absolute bottom-3 left-3.5 right-3.5 text-white pointer-events-none">
+                                    <h4 className="text-xl font-black leading-tight text-white drop-shadow-[0_2px_6px_rgba(0,0,0,0.85)] line-clamp-2">
                                         {currentItem.title}
                                     </h4>
-                                    <div className="flex items-center gap-2 mt-1 text-xs text-white/80 font-bold">
+                                    <div className="flex items-center gap-2 mt-1 text-xs text-white/90 font-bold drop-shadow-[0_1px_4px_rgba(0,0,0,0.8)]">
                                         {currentItem.releaseDate && (
                                             <span>{new Date(currentItem.releaseDate).getFullYear()}</span>
                                         )}

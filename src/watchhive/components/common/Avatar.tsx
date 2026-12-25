@@ -28,8 +28,14 @@ export function resolveAvatarUrl(src: string | null | undefined): string | null 
 
     const trimmed = src.trim();
 
-    // If it's already a full URL (e.g. Google profile pic, backend API URL), return as-is
-    if (trimmed.startsWith('http://') || trimmed.startsWith('https://') || trimmed.startsWith('data:')) {
+    // If it's already a full URL or bundled frontend asset path, return as-is
+    if (
+        trimmed.startsWith('http://') ||
+        trimmed.startsWith('https://') ||
+        trimmed.startsWith('data:') ||
+        trimmed.startsWith('/assets/') ||
+        trimmed.startsWith('/icons/')
+    ) {
         return trimmed;
     }
 

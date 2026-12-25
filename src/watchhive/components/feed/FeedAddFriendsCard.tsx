@@ -5,19 +5,23 @@ import { useNavigate } from 'react-router-dom';
 
 interface FeedAddFriendsCardProps {
     suggestedUsers: User[];
-    onFollow: (userId: string) => Promise<void>;
+    onFollow: (userId: string) => Promise<'following' | 'requested' | void>;
+    onUnfollow?: (userId: string) => Promise<void>;
     onDismiss: () => void;
 }
 
 export const FeedAddFriendsCard: React.FC<FeedAddFriendsCardProps> = ({
     suggestedUsers,
     onFollow,
+    onUnfollow,
     onDismiss,
 }) => {
     const navigate = useNavigate();
     const scrollContainerRef = useRef<HTMLDivElement>(null);
     const [followingMap, setFollowingMap] = useState<Record<string, boolean>>({});
+    const [requestedMap, setRequestedMap] = useState<Record<string, boolean>>({});
     const [loadingMap, setLoadingMap] = useState<Record<string, boolean>>({});
+    const [followError, setFollowError] = useState<string | null>(null);
     const [canScrollLeft, setCanScrollLeft] = useState(false);
     const [canScrollRight, setCanScrollRight] = useState(true);
 
@@ -96,16 +100,34 @@ export const FeedAddFriendsCard: React.FC<FeedAddFriendsCardProps> = ({
         }
     };
 
-    const handleFollowClick = async (targetId: string, e: React.MouseEvent) => {
+    const handleFollowClick = async (u: User, e: React.MouseEvent) => {
+        e.preventDefault();
         e.stopPropagation();
-        if (loadingMap[targetId] || followingMap[targetId]) return;
+        const targetId = u.id;
+        if (loadingMap[targetId]) return;
 
+        const currentlyFollowing = followingMap[targetId] ?? u.isFollowing ?? false;
+        const currentlyRequested = requestedMap[targetId] ?? u.isRequested ?? false;
+
+        setFollowError(null);
         setLoadingMap(prev => ({ ...prev, [targetId]: true }));
         try {
-            await onFollow(targetId);
-            setFollowingMap(prev => ({ ...prev, [targetId]: true }));
-        } catch (err) {
+            if (currentlyFollowing || currentlyRequested) {
+                if (onUnfollow) {
+                    await onUnfollow(targetId);
+                    setFollowingMap(prev => ({ ...prev, [targetId]: false }));
+                    setRequestedMap(prev => ({ ...prev, [targetId]: false }));
+                }
+            } else {
+                const status = await onFollow(targetId);
+                const isPrivate = u.privacyLevel === 'FOLLOWERS_ONLY' || u.privacyLevel === 'PRIVATE' || u.isPrivate;
+                const resolvedRequested = status ? status === 'requested' : Boolean(isPrivate);
+                setFollowingMap(prev => ({ ...prev, [targetId]: !resolvedRequested }));
+                setRequestedMap(prev => ({ ...prev, [targetId]: resolvedRequested }));
+            }
+        } catch (err: any) {
             console.error('Failed to follow suggested user', err);
+            setFollowError(err?.response?.data?.error || 'Could not update follow status. Please try again.');
         } finally {
             setLoadingMap(prev => ({ ...prev, [targetId]: false }));
         }
@@ -210,7 +232,8 @@ export const FeedAddFriendsCard: React.FC<FeedAddFriendsCardProps> = ({
                         }}
                     >
                         {suggestedUsers.map((u) => {
-                            const isFollowing = followingMap[u.id] ?? (u as any).isFollowing ?? false;
+                            const isFollowing = followingMap[u.id] ?? u.isFollowing ?? false;
+                            const isRequested = requestedMap[u.id] ?? u.isRequested ?? false;
                             const isLoading = loadingMap[u.id] ?? false;
                             const reason = (u as any).suggestionReason || u.bio || 'Active Cinephile';
 
@@ -245,20 +268,28 @@ export const FeedAddFriendsCard: React.FC<FeedAddFriendsCardProps> = ({
 
                                     <button
                                         type="button"
-                                        disabled={isLoading || isFollowing}
-                                        onClick={(e) => handleFollowClick(u.id, e)}
+                                        disabled={isLoading}
+                                        onMouseDown={(e) => e.stopPropagation()}
+                                        onClick={(e) => handleFollowClick(u, e)}
                                         className={`mt-3 w-full py-1.5 px-3 rounded-lg text-xs font-bold transition-all flex items-center justify-center gap-1 cursor-pointer ${
                                             isFollowing
-                                                ? 'bg-emerald-50 text-emerald-700 border border-emerald-200 cursor-default'
+                                                ? 'bg-emerald-50 text-emerald-700 border border-emerald-200 hover:bg-emerald-100/70'
+                                                : isRequested
+                                                ? 'bg-amber-50 text-amber-800 border border-amber-200 hover:bg-rose-50 hover:text-rose-700'
                                                 : isLoading
                                                 ? 'bg-slate-100 text-slate-400 border border-slate-200 cursor-wait'
-                                                : 'bg-amber-400 hover:bg-amber-500 text-slate-900 shadow-xs hover:shadow-sm active:scale-95'
+                                                : 'bg-[#ffb700] hover:bg-amber-400 text-[#2D2926] shadow-xs hover:shadow-sm active:scale-95'
                                         }`}
                                     >
                                         {isFollowing ? (
                                             <>
                                                 <span className="material-symbols-outlined text-[14px]">check</span>
                                                 Following
+                                            </>
+                                        ) : isRequested ? (
+                                            <>
+                                                <span className="material-symbols-outlined text-[14px]">hourglass_top</span>
+                                                Requested
                                             </>
                                         ) : isLoading ? (
                                             'Adding...'
@@ -273,6 +304,11 @@ export const FeedAddFriendsCard: React.FC<FeedAddFriendsCardProps> = ({
                             );
                         })}
                     </div>
+                    {followError && (
+                        <p className="text-xs font-semibold text-rose-600 mt-1 px-1">
+                            {followError}
+                        </p>
+                    )}
                 </div>
             )}
 
