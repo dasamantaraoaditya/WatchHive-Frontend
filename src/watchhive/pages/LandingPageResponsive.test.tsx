@@ -54,6 +54,15 @@ describe('LandingPage & public chrome mobile responsiveness', () => {
 
         const heroCtaGroup = screen.getByRole('link', { name: /Get Started Free/i }).parentElement;
         expect(heroCtaGroup?.className).toContain('sm:max-w-none');
+
+        const playStoreLink = screen.getByRole('link', { name: /Get it on Google Play/i });
+        expect(playStoreLink).toHaveAttribute(
+            'href',
+            'https://play.google.com/store/apps/details?id=com.watchhive.watchhive_mobile'
+        );
+
+        const iosLink = screen.getByRole('link', { name: /iOS Early Access/i });
+        expect(iosLink).toHaveAttribute('href', '/watch-hive/support');
     });
 
     it('hides DonationButton on mobile when hideOnMobile is true', () => {

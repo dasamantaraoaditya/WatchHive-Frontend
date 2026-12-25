@@ -52,6 +52,9 @@ export const FeedPage: React.FC = () => {
     const [trendingItems, setTrendingItems] = useState<any[]>([]);
     const [loadingTrending, setLoadingTrending] = useState(true);
     const [followStats, setFollowStats] = useState<{ followersCount: number; followingCount: number } | null>(null);
+    const [hadZeroFollowingOnLoad, setHadZeroFollowingOnLoad] = useState(false);
+    const [followLoadingMap, setFollowLoadingMap] = useState<Record<string, boolean>>({});
+    const [hoveredRequestedUserId, setHoveredRequestedUserId] = useState<string | null>(null);
     const [isFriendsBannerDismissed, setIsFriendsBannerDismissed] = useState<boolean>(() => {
         if (!user?.id) return false;
         try {
@@ -109,7 +112,12 @@ export const FeedPage: React.FC = () => {
     useEffect(() => {
         if (!user?.id || !isOnline) return;
         userService.getFollowStats(user.id)
-            .then(stats => setFollowStats(stats))
+            .then(stats => {
+                setFollowStats(stats);
+                if (stats.followingCount === 0) {
+                    setHadZeroFollowingOnLoad(true);
+                }
+            })
             .catch(() => {});
     }, [user?.id, isOnline]);
 
@@ -171,15 +179,62 @@ export const FeedPage: React.FC = () => {
         fetchTrending();
     }, [isOnline]);
 
-    const handleFollow = async (userId: string) => {
+    const handleFollow = async (userId: string): Promise<'following' | 'requested'> => {
+        if (followLoadingMap[userId]) return 'following';
+        setFollowLoadingMap(prev => ({ ...prev, [userId]: true }));
         try {
-            await userService.followUser(userId);
-            setFollowStats(prev => prev ? { ...prev, followingCount: prev.followingCount + 1 } : { followersCount: 0, followingCount: 1 });
-            // Soft-refresh feed in background so new friend's watches appear
-            fetchFeed(1);
+            const res = await userService.followUser(userId);
+            const target = suggestedUsers.find(u => u.id === userId);
+            const inferredPrivate = Boolean(
+                target && (target.privacyLevel === 'FOLLOWERS_ONLY' || target.privacyLevel === 'PRIVATE' || target.isPrivate)
+            );
+            const status: 'following' | 'requested' =
+                res?.status === 'requested' || (!res?.status && inferredPrivate) ? 'requested' : 'following';
+
+            setSuggestedUsers(prev =>
+                prev.map(u =>
+                    u.id === userId
+                        ? { ...u, isFollowing: status === 'following', isRequested: status === 'requested' }
+                        : u
+                )
+            );
+
+            if (status === 'following') {
+                setFollowStats(prev => prev ? { ...prev, followingCount: prev.followingCount + 1 } : { followersCount: 0, followingCount: 1 });
+                // Soft-refresh feed in background so new friend's watches appear
+                fetchFeed(1);
+            }
+            return status;
         } catch (err) {
             console.error('Failed to follow user', err);
             throw err;
+        } finally {
+            setFollowLoadingMap(prev => ({ ...prev, [userId]: false }));
+        }
+    };
+
+    const handleUnfollow = async (userId: string): Promise<void> => {
+        if (followLoadingMap[userId]) return;
+        setFollowLoadingMap(prev => ({ ...prev, [userId]: true }));
+        try {
+            await userService.unfollowUser(userId);
+            const target = suggestedUsers.find(u => u.id === userId);
+            const wasFollowing = Boolean(target?.isFollowing);
+            setSuggestedUsers(prev =>
+                prev.map(u =>
+                    u.id === userId ? { ...u, isFollowing: false, isRequested: false } : u
+                )
+            );
+            if (wasFollowing) {
+                setFollowStats(prev =>
+                    prev ? { ...prev, followingCount: Math.max(0, prev.followingCount - 1) } : prev
+                );
+            }
+        } catch (err) {
+            console.error('Failed to unfollow user', err);
+            throw err;
+        } finally {
+            setFollowLoadingMap(prev => ({ ...prev, [userId]: false }));
         }
     };
 
@@ -292,11 +347,12 @@ export const FeedPage: React.FC = () => {
                         {/* SmartSuggest Hero Spark Card */}
                         <SmartSuggestHeroCard />
 
-                        {/* Diversify Hive Feed & Suggested Friends for new users with 0 following */}
-                        {!isFriendsBannerDismissed && user?.id && (followStats === null || followStats.followingCount === 0) && suggestedUsers.length > 0 && (
+                        {/* Diversify Hive Feed & Suggested Friends for new users with 0 following (keep open during session until dismissed) */}
+                        {!isFriendsBannerDismissed && user?.id && (followStats === null || followStats.followingCount === 0 || hadZeroFollowingOnLoad) && suggestedUsers.length > 0 && (
                             <FeedAddFriendsCard
                                 suggestedUsers={suggestedUsers}
                                 onFollow={handleFollow}
+                                onUnfollow={handleUnfollow}
                                 onDismiss={handleDismissFriendsBanner}
                             />
                         )}
@@ -392,16 +448,51 @@ export const FeedPage: React.FC = () => {
                                 {loadingSuggestions ? (
                                     <SuggestionWidgetSkeleton />
                                 ) : suggestedUsers.length > 0 ? (
-                                    suggestedUsers.map(user => (
-                                        <div className="suggestion-item" key={user.id}>
-                                            <Avatar src={user.profilePictureUrl || null} name={user.displayName || user.username} size="sm" />
-                                            <div className="suggestion-info">
-                                                <p className="suggestion-name">{user.displayName || user.username}</p>
-                                                <p className="suggestion-role text-xs text-[#2D2926]/40 line-clamp-1">{user.bio || 'Movie Fan'}</p>
+                                    suggestedUsers.map(suggestedUser => {
+                                        const isBusy = !!followLoadingMap[suggestedUser.id];
+                                        const isFollowing = !!suggestedUser.isFollowing;
+                                        const isRequested = !!suggestedUser.isRequested;
+                                        return (
+                                            <div className="suggestion-item" key={suggestedUser.id}>
+                                                <div
+                                                    className="flex items-center gap-3 min-w-0 flex-1 cursor-pointer group"
+                                                    onClick={() => navigate(`/watch-hive/profile/${suggestedUser.id}`)}
+                                                >
+                                                    <Avatar src={suggestedUser.profilePictureUrl || null} name={suggestedUser.displayName || suggestedUser.username} size="sm" />
+                                                    <div className="suggestion-info">
+                                                        <p className="suggestion-name group-hover:text-amber-700 transition-colors">
+                                                            {suggestedUser.displayName || suggestedUser.username}
+                                                        </p>
+                                                        <p className="suggestion-role text-xs text-[#2D2926]/40 line-clamp-1">
+                                                            {suggestedUser.bio || 'Movie Fan'}
+                                                        </p>
+                                                    </div>
+                                                </div>
+                                                <button
+                                                    type="button"
+                                                    disabled={isBusy}
+                                                    onMouseEnter={() => setHoveredRequestedUserId(suggestedUser.id)}
+                                                    onMouseLeave={() => setHoveredRequestedUserId(null)}
+                                                    onClick={() => (isFollowing || isRequested) ? handleUnfollow(suggestedUser.id).catch(() => {}) : handleFollow(suggestedUser.id).catch(() => {})}
+                                                    className={
+                                                        isFollowing
+                                                            ? 'px-3 py-1.5 rounded-full text-xs font-bold bg-slate-100 text-slate-700 hover:bg-slate-200 transition-colors cursor-pointer shrink-0'
+                                                            : isRequested
+                                                            ? 'px-3 py-1.5 rounded-full text-xs font-bold bg-amber-50 text-amber-800 border border-amber-200 hover:bg-rose-50 hover:text-rose-700 transition-colors cursor-pointer shrink-0'
+                                                            : 'btn-follow shrink-0 disabled:opacity-50'
+                                                    }
+                                                >
+                                                    {isBusy
+                                                        ? '...'
+                                                        : isFollowing
+                                                        ? 'Following'
+                                                        : isRequested
+                                                        ? (hoveredRequestedUserId === suggestedUser.id ? 'Cancel ✕' : 'Requested 🔒')
+                                                        : 'Follow'}
+                                                </button>
                                             </div>
-                                            <button className="btn-follow" onClick={() => handleFollow(user.id)}>Follow</button>
-                                        </div>
-                                    ))
+                                        );
+                                    })
                                 ) : (
                                     <p className="text-sm text-[#2D2926]/50">No suggestions right now.</p>
                                 )}
