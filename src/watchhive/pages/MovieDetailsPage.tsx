@@ -14,6 +14,8 @@ import { formatUserFriendlyError } from '../utils/errorHandler';
 import { shareCompletedWatch } from '../utils/shareHelper';
 import { episodesApi, ShowProgress, FriendShowProgress } from '../services/episodes.service';
 import { SITE_ORIGIN, useSeoMeta } from '../utils/seo';
+import { PlaybackProgressModal } from '../components/entries/PlaybackProgressModal';
+import { computePlaybackPercent, formatPlaybackTimestamp } from '../utils/playbackTime';
 
 interface CastMember {
     id: number;
@@ -150,6 +152,15 @@ export const MovieDetailsPage: React.FC = () => {
     const [friendsProgress, setFriendsProgress] = useState<FriendShowProgress[]>([]);
     const [togglingEpisode, setTogglingEpisode] = useState<string | null>(null);
     const [completedSeasonNumber, setCompletedSeasonNumber] = useState<number | null>(null);
+    const [progressModalTarget, setProgressModalTarget] = useState<{
+        mode: 'entry' | 'episode';
+        title: string;
+        subtitle?: string;
+        initialSeconds?: number | null;
+        totalRuntimeSeconds?: number | null;
+        seasonNumber?: number;
+        episodeNumber?: number;
+    } | null>(null);
 
     const handleToggleEpisode = async (seasonNum: number, epNum: number, epId?: number, epName?: string) => {
         if (!isAuthenticated) {
@@ -826,11 +837,44 @@ export const MovieDetailsPage: React.FC = () => {
                                                             : (userEntry.watchedAt ? `Watched ${formatDate(userEntry.watchedAt)}` : 'Watch date not set')}
                                                         {` • Logged ${formatLoggedDateTime(userEntry.loggedAt, userEntry.createdAt)}`}
                                                         {userEntry.rating ? ` • Rated ${userEntry.rating} / 10` : ''}
+                                                        {userEntry.isWatching && userEntry.progressSeconds && userEntry.progressSeconds > 0
+                                                            ? ` • Left off at ${formatPlaybackTimestamp(userEntry.progressSeconds)}`
+                                                            : ''}
                                                     </p>
                                                 </div>
                                             </div>
 
                                             <div className="flex flex-wrap items-center gap-2">
+                                                {userEntry.isWatching && (
+                                                    <button
+                                                        type="button"
+                                                        onClick={() => {
+                                                            const runtimeSecs =
+                                                                userEntry.totalRuntimeSeconds ||
+                                                                (details?.runtime ? details.runtime * 60 : details?.episode_run_time?.[0] ? details.episode_run_time[0] * 60 : null);
+                                                            setProgressModalTarget({
+                                                                mode: 'entry',
+                                                                title,
+                                                                subtitle:
+                                                                    mediaType === 'tv' && userEntry.currentSeason
+                                                                        ? `S${userEntry.currentSeason}${userEntry.currentEpisode ? ` E${userEntry.currentEpisode}` : ''}`
+                                                                        : undefined,
+                                                                initialSeconds: userEntry.progressSeconds,
+                                                                totalRuntimeSeconds: runtimeSecs,
+                                                            });
+                                                        }}
+                                                        className={`px-3.5 py-1.5 rounded-xl text-xs font-black flex items-center gap-1.5 transition-all shadow-xs cursor-pointer ${
+                                                            userEntry.progressSeconds && userEntry.progressSeconds > 0
+                                                                ? 'bg-[#FFF3E0] border border-[#FFB700] text-[#262626] hover:bg-[#FFB700]/25'
+                                                                : 'bg-white/90 border border-amber-200 text-[#2D2926] hover:bg-amber-100/60'
+                                                        }`}
+                                                    >
+                                                        <span className="material-symbols-outlined text-[15px] text-[#E59700]">timer</span>
+                                                        {userEntry.progressSeconds && userEntry.progressSeconds > 0
+                                                            ? `Left at ${formatPlaybackTimestamp(userEntry.progressSeconds)}`
+                                                            : 'Save Time'}
+                                                    </button>
+                                                )}
                                                 {userEntry.isWatching && (
                                                     <button
                                                         onClick={() => {
@@ -902,6 +946,24 @@ export const MovieDetailsPage: React.FC = () => {
                                                 "{userEntry.review}"
                                             </p>
                                         )}
+                                        {userEntry.isWatching && userEntry.progressSeconds && userEntry.progressSeconds > 0 && (() => {
+                                            const runtimeSecs =
+                                                userEntry.totalRuntimeSeconds ||
+                                                (details?.runtime ? details.runtime * 60 : details?.episode_run_time?.[0] ? details.episode_run_time[0] * 60 : null);
+                                            const pct = computePlaybackPercent(userEntry.progressSeconds, runtimeSecs);
+                                            if (pct === null) return null;
+                                            return (
+                                                <div className="flex flex-col gap-1 pt-1">
+                                                    <div className="flex items-center justify-between text-[11px] font-bold text-[#525252]">
+                                                        <span>Paused at {formatPlaybackTimestamp(userEntry.progressSeconds)}</span>
+                                                        <span>{pct}% watched</span>
+                                                    </div>
+                                                    <div className="w-full h-1.5 rounded-full bg-amber-200/60 overflow-hidden">
+                                                        <div className="h-full bg-[#FFB700] rounded-full transition-all" style={{ width: `${pct}%` }} />
+                                                    </div>
+                                                </div>
+                                            );
+                                        })()}
                                     </div>
                                 )}
 
@@ -1241,6 +1303,43 @@ export const MovieDetailsPage: React.FC = () => {
 
                                                             {/* Episode Action Controls */}
                                                             <div className="flex items-center gap-2 shrink-0 self-start md:self-center mt-2 md:mt-0">
+                                                                {!isWatched && selectedSeasonNumber !== null && (() => {
+                                                                    const isPausedHere =
+                                                                        userProgress?.pausedSeason === selectedSeasonNumber &&
+                                                                        userProgress?.pausedEpisode === ep.episode_number &&
+                                                                        Boolean(userProgress?.pausedAtSeconds && userProgress.pausedAtSeconds > 0);
+                                                                    return (
+                                                                        <button
+                                                                            type="button"
+                                                                            title={isPausedHere ? `Paused at ${formatPlaybackTimestamp(userProgress?.pausedAtSeconds)}` : `Save where you left off in S${selectedSeasonNumber} E${ep.episode_number}`}
+                                                                            onClick={(e) => {
+                                                                                e.stopPropagation();
+                                                                                if (!isAuthenticated) {
+                                                                                    navigate('/watch-hive/signup');
+                                                                                    return;
+                                                                                }
+                                                                                const epRuntimeSecs = ep.runtime ? ep.runtime * 60 : (details?.episode_run_time?.[0] ? details.episode_run_time[0] * 60 : null);
+                                                                                setProgressModalTarget({
+                                                                                    mode: 'episode',
+                                                                                    title,
+                                                                                    subtitle: `S${selectedSeasonNumber} • E${ep.episode_number} — ${ep.name}`,
+                                                                                    initialSeconds: isPausedHere ? userProgress?.pausedAtSeconds : 0,
+                                                                                    totalRuntimeSeconds: epRuntimeSecs,
+                                                                                    seasonNumber: selectedSeasonNumber,
+                                                                                    episodeNumber: ep.episode_number,
+                                                                                });
+                                                                            }}
+                                                                            className={`px-2.5 py-1.5 rounded-xl text-xs font-black flex items-center gap-1 transition-all cursor-pointer ${
+                                                                                isPausedHere
+                                                                                    ? 'bg-[#FFF3E0] border border-[#FFB700] text-[#262626]'
+                                                                                    : 'bg-[#FFF9F0] hover:bg-[#FFF3E0] border border-black/5 text-[#525252] hover:text-[#2D2926]'
+                                                                            }`}
+                                                                        >
+                                                                            <span className="material-symbols-outlined text-[15px] text-[#E59700]">timer</span>
+                                                                            <span>{isPausedHere ? formatPlaybackTimestamp(userProgress?.pausedAtSeconds) : 'Time'}</span>
+                                                                        </button>
+                                                                    );
+                                                                })()}
                                                                 <button
                                                                     type="button"
                                                                     disabled={isToggling}
@@ -1386,6 +1485,39 @@ export const MovieDetailsPage: React.FC = () => {
                                 }}
                             />
                         </div>
+                    )}
+
+                    {/* Playback Timestamp Bookmark Modal */}
+                    {progressModalTarget && (
+                        <PlaybackProgressModal
+                            isOpen={Boolean(progressModalTarget)}
+                            onClose={() => setProgressModalTarget(null)}
+                            title={progressModalTarget.title}
+                            subtitle={progressModalTarget.subtitle}
+                            initialSeconds={progressModalTarget.initialSeconds}
+                            totalRuntimeSeconds={progressModalTarget.totalRuntimeSeconds}
+                            onSave={async (nextSeconds) => {
+                                if (progressModalTarget.mode === 'episode' && tmdbId) {
+                                    const res = await episodesApi.saveEpisodeBookmark(tmdbId, {
+                                        seasonNumber: progressModalTarget.seasonNumber,
+                                        episodeNumber: progressModalTarget.episodeNumber,
+                                        progressSeconds: nextSeconds,
+                                        totalRuntimeSeconds: progressModalTarget.totalRuntimeSeconds ?? null,
+                                        title,
+                                        posterPath: details?.poster_path || null,
+                                        backdropPath: details?.backdrop_path || null,
+                                    });
+                                    setUserProgress(res.progress);
+                                    await fetchDetails();
+                                } else if (userEntry) {
+                                    const updated = await entriesApi.updateProgress(userEntry.id, {
+                                        progressSeconds: nextSeconds,
+                                        totalRuntimeSeconds: progressModalTarget.totalRuntimeSeconds ?? null,
+                                    });
+                                    setUserEntry({ ...userEntry, ...updated });
+                                }
+                            }}
+                        />
                     )}
 
                     {/* Friends Who Watched Modal */}

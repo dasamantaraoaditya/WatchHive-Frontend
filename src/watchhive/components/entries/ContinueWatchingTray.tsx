@@ -4,6 +4,8 @@ import { episodesApi, ContinueWatchingItem } from '../../services/episodes.servi
 import { apiClient } from '../../services/api';
 import { useCustomAlert } from '../../contexts';
 import { ContinueWatchingSkeleton } from '../common';
+import { PlaybackProgressModal } from './PlaybackProgressModal';
+import { computePlaybackPercent, formatPlaybackTimestamp } from '../../utils/playbackTime';
 
 interface ContinueWatchingTrayProps {
     onProgressUpdated?: () => void;
@@ -19,6 +21,7 @@ export const ContinueWatchingTray: React.FC<ContinueWatchingTrayProps> = ({
     const [items, setItems] = useState<ContinueWatchingItem[]>([]);
     const [loading, setLoading] = useState(true);
     const [updatingTmdbId, setUpdatingTmdbId] = useState<number | null>(null);
+    const [bookmarkTarget, setBookmarkTarget] = useState<ContinueWatchingItem | null>(null);
 
     const loadItems = async () => {
         try {
@@ -130,10 +133,16 @@ export const ContinueWatchingTray: React.FC<ContinueWatchingTrayProps> = ({
                                         {item.title}
                                     </h4>
                                     
-                                    <div className="flex items-center gap-2 mt-1">
-                                        <span className="text-[11px] font-black text-[#2D2926] bg-[#ffb700]/20 text-[#2D2926] px-1.5 py-0.5 rounded-md">
-                                            S{item.currentSeason} • E{item.currentEpisode}
+                                    <div className="flex items-center gap-2 mt-1 flex-wrap">
+                                        <span className="text-[11px] font-black text-[#2D2926] bg-[#ffb700]/20 px-1.5 py-0.5 rounded-md">
+                                            S{item.pausedAtSeconds && item.pausedSeason ? item.pausedSeason : item.currentSeason} • E{item.pausedAtSeconds && item.pausedEpisode ? item.pausedEpisode : item.currentEpisode}
                                         </span>
+                                        {item.pausedAtSeconds && item.pausedAtSeconds > 0 ? (
+                                            <span className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded-md bg-[#FFB700] text-[#262626] text-[10px] font-black">
+                                                <span className="material-symbols-outlined text-[11px]">timer</span>
+                                                <span>{formatPlaybackTimestamp(item.pausedAtSeconds)}</span>
+                                            </span>
+                                        ) : null}
                                         {item.totalEpisodesCount ? (
                                             <span className="text-[10px] font-bold text-slate-400">
                                                 {item.totalEpisodesWatched}/{item.totalEpisodesCount} eps
@@ -142,21 +151,27 @@ export const ContinueWatchingTray: React.FC<ContinueWatchingTrayProps> = ({
                                     </div>
 
                                     {/* Honey Progress Bar */}
-                                    <div className="w-full bg-slate-100 rounded-full h-1.5 mt-2 overflow-hidden border border-black/5">
-                                        <div
-                                            className="bg-[#ffb700] h-full rounded-full transition-all duration-500"
-                                            style={{ width: `${Math.max(5, Math.min(100, item.progressPercentage))}%` }}
-                                        />
-                                    </div>
+                                    {(() => {
+                                        const epPct = computePlaybackPercent(item.pausedAtSeconds, item.totalRuntimeSeconds);
+                                        const barPct = epPct !== null ? epPct : Math.max(5, Math.min(100, item.progressPercentage));
+                                        return (
+                                            <div className="w-full bg-slate-100 rounded-full h-1.5 mt-2 overflow-hidden border border-black/5">
+                                                <div
+                                                    className="bg-[#ffb700] h-full rounded-full transition-all duration-500"
+                                                    style={{ width: `${barPct}%` }}
+                                                />
+                                            </div>
+                                        );
+                                    })()}
                                 </div>
                             </div>
 
                             {/* Bottom Up Next / Quick Mark Action */}
                             {nextEp ? (
-                                <div className="flex items-center justify-between pt-2 border-t border-black/5 text-xs">
-                                    <div className="flex flex-col min-w-0 flex-1 mr-2">
+                                <div className="flex items-center justify-between pt-2 border-t border-black/5 text-xs gap-2">
+                                    <div className="flex flex-col min-w-0 flex-1 mr-1">
                                         <span className="text-[10px] font-extrabold uppercase tracking-wider text-slate-400">
-                                            Up Next
+                                            {item.pausedAtSeconds && item.pausedAtSeconds > 0 ? 'Resume Episode' : 'Up Next'}
                                         </span>
                                         <span className="text-xs font-black text-[#2D2926] truncate">
                                             S{nextEp.seasonNumber} E{nextEp.episodeNumber}
@@ -164,18 +179,32 @@ export const ContinueWatchingTray: React.FC<ContinueWatchingTrayProps> = ({
                                         </span>
                                     </div>
 
-                                    <button
-                                        type="button"
-                                        disabled={isUpdating}
-                                        onClick={(e) => handleQuickMarkNext(e, item)}
-                                        title={`Mark S${nextEp.seasonNumber} E${nextEp.episodeNumber} watched`}
-                                        className="px-3 py-1.5 bg-[#ffb700] hover:bg-[#e6a500] text-[#2D2926] font-black text-[11px] rounded-xl flex items-center gap-1.5 transition-all shadow-xs shrink-0 cursor-pointer disabled:opacity-50"
-                                    >
-                                        <span className="material-symbols-outlined text-[14px] font-black">
-                                            {isUpdating ? 'refresh' : 'check'}
-                                        </span>
-                                        <span>{isUpdating ? 'Saving...' : 'Watched'}</span>
-                                    </button>
+                                    <div className="flex items-center gap-1.5 shrink-0">
+                                        <button
+                                            type="button"
+                                            onClick={(e) => {
+                                                e.stopPropagation();
+                                                setBookmarkTarget(item);
+                                            }}
+                                            title="Update where you left off"
+                                            className="w-8 h-8 rounded-xl bg-[#FFF9F0] hover:bg-[#FFF3E0] border border-[#FFB700]/35 text-[#2D2926] flex items-center justify-center transition-colors cursor-pointer"
+                                        >
+                                            <span className="material-symbols-outlined text-[16px]">timer</span>
+                                        </button>
+
+                                        <button
+                                            type="button"
+                                            disabled={isUpdating}
+                                            onClick={(e) => handleQuickMarkNext(e, item)}
+                                            title={`Mark S${nextEp.seasonNumber} E${nextEp.episodeNumber} watched`}
+                                            className="px-3 py-1.5 bg-[#ffb700] hover:bg-[#e6a500] text-[#2D2926] font-black text-[11px] rounded-xl flex items-center gap-1.5 transition-all shadow-xs shrink-0 cursor-pointer disabled:opacity-50"
+                                        >
+                                            <span className="material-symbols-outlined text-[14px] font-black">
+                                                {isUpdating ? 'refresh' : 'check'}
+                                            </span>
+                                            <span>{isUpdating ? 'Saving...' : 'Watched'}</span>
+                                        </button>
+                                    </div>
                                 </div>
                             ) : (
                                 <div className="pt-2 border-t border-black/5 flex items-center justify-between text-xs text-slate-400 font-bold">
@@ -187,6 +216,46 @@ export const ContinueWatchingTray: React.FC<ContinueWatchingTrayProps> = ({
                     );
                 })}
             </div>
+
+            {bookmarkTarget && (
+                <PlaybackProgressModal
+                    isOpen={Boolean(bookmarkTarget)}
+                    onClose={() => setBookmarkTarget(null)}
+                    title={bookmarkTarget.title}
+                    subtitle={`S${bookmarkTarget.pausedSeason ?? bookmarkTarget.nextEpisodeUp?.seasonNumber ?? bookmarkTarget.currentSeason} • E${bookmarkTarget.pausedEpisode ?? bookmarkTarget.nextEpisodeUp?.episodeNumber ?? bookmarkTarget.currentEpisode}`}
+                    initialSeconds={bookmarkTarget.pausedAtSeconds}
+                    totalRuntimeSeconds={bookmarkTarget.totalRuntimeSeconds}
+                    onSave={async (nextSeconds) => {
+                        const targetSeason = bookmarkTarget.pausedSeason ?? bookmarkTarget.nextEpisodeUp?.seasonNumber ?? bookmarkTarget.currentSeason;
+                        const targetEpisode = bookmarkTarget.pausedEpisode ?? bookmarkTarget.nextEpisodeUp?.episodeNumber ?? bookmarkTarget.currentEpisode;
+                        const res = await episodesApi.saveEpisodeBookmark(bookmarkTarget.tmdbId, {
+                            seasonNumber: targetSeason,
+                            episodeNumber: targetEpisode,
+                            progressSeconds: nextSeconds,
+                            totalRuntimeSeconds: bookmarkTarget.totalRuntimeSeconds ?? null,
+                            title: bookmarkTarget.title,
+                            posterPath: bookmarkTarget.posterPath,
+                            backdropPath: bookmarkTarget.backdropPath,
+                        });
+                        setItems((prev) =>
+                            prev.map((it) =>
+                                it.tmdbId === bookmarkTarget.tmdbId
+                                    ? {
+                                          ...it,
+                                          currentSeason: targetSeason,
+                                          currentEpisode: targetEpisode,
+                                          pausedAtSeconds: res.progress.pausedAtSeconds ?? nextSeconds,
+                                          pausedSeason: res.progress.pausedSeason ?? (nextSeconds ? targetSeason : null),
+                                          pausedEpisode: res.progress.pausedEpisode ?? (nextSeconds ? targetEpisode : null),
+                                          totalRuntimeSeconds: res.progress.totalRuntimeSeconds ?? it.totalRuntimeSeconds,
+                                      }
+                                    : it
+                            )
+                        );
+                        if (onProgressUpdated) onProgressUpdated();
+                    }}
+                />
+            )}
         </section>
     );
 };

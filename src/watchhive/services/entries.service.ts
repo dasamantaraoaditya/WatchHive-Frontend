@@ -37,6 +37,8 @@ export interface Entry {
     currentEpisode?: number | null;
     totalEpisodesWatched?: number;
     totalEpisodesCount?: number | null;
+    progressSeconds?: number | null;
+    totalRuntimeSeconds?: number | null;
     watchLocation: string | null;
     watchBuddies?: WatchBuddy[];
     postToFeed?: boolean;
@@ -75,6 +77,8 @@ export interface CreateEntryData {
     currentSeason?: number | null;
     seasons?: number[] | null;
     currentEpisode?: number | null;
+    progressSeconds?: number | null;
+    totalRuntimeSeconds?: number | null;
 }
 
 export interface UpdateEntryData {
@@ -96,6 +100,8 @@ export interface UpdateEntryData {
     currentSeason?: number | null;
     seasons?: number[] | null;
     currentEpisode?: number | null;
+    progressSeconds?: number | null;
+    totalRuntimeSeconds?: number | null;
 }
 
 export interface GetEntriesParams {
@@ -156,6 +162,20 @@ export const entriesApi = {
     // Update an entry
     updateEntry: async (id: string, data: UpdateEntryData): Promise<Entry> => {
         const response: any = await apiClient.put(`/entries/${id}`, data);
+        return response?.entry || response;
+    },
+
+    // Save or clear playback timestamp ("where I left off")
+    updateProgress: async (
+        id: string,
+        data: {
+            progressSeconds: number | null;
+            totalRuntimeSeconds?: number | null;
+            currentSeason?: number | null;
+            currentEpisode?: number | null;
+        }
+    ): Promise<Entry> => {
+        const response: any = await apiClient.patch(`/entries/${id}/progress`, data);
         return response?.entry || response;
     },
 

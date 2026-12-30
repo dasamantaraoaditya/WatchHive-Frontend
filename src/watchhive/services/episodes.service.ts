@@ -19,6 +19,10 @@ export interface ShowProgress {
     totalEpisodesWatched: number;
     totalEpisodesCount: number | null;
     progressPercentage: number;
+    pausedAtSeconds?: number | null;
+    totalRuntimeSeconds?: number | null;
+    pausedSeason?: number | null;
+    pausedEpisode?: number | null;
     watchedEpisodes: WatchedEpisodeRecord[];
     nextEpisodeUp: {
         seasonNumber: number;
@@ -40,6 +44,10 @@ export interface ContinueWatchingItem {
     totalEpisodesWatched: number;
     totalEpisodesCount: number | null;
     progressPercentage: number;
+    pausedAtSeconds?: number | null;
+    totalRuntimeSeconds?: number | null;
+    pausedSeason?: number | null;
+    pausedEpisode?: number | null;
     nextEpisodeUp: {
         seasonNumber: number;
         episodeNumber: number;
@@ -106,5 +114,21 @@ export const episodesApi = {
     getFriendsProgress: async (tmdbId: number): Promise<FriendShowProgress[]> => {
         const response: any = await apiClient.get(`/shows/${tmdbId}/friends-progress`);
         return response.friends || [];
+    },
+
+    saveEpisodeBookmark: async (
+        tmdbId: number,
+        data: {
+            seasonNumber?: number | null;
+            episodeNumber?: number | null;
+            progressSeconds: number | null;
+            totalRuntimeSeconds?: number | null;
+            title?: string;
+            posterPath?: string | null;
+            backdropPath?: string | null;
+        }
+    ): Promise<{ success: boolean; progress: ShowProgress }> => {
+        const response: any = await apiClient.patch(`/shows/${tmdbId}/progress`, data);
+        return response;
     },
 };

@@ -11,6 +11,8 @@ import {
     CardDropdownMenu
 } from '../common';
 import { EntryForm } from './EntryForm';
+import { PlaybackProgressModal } from './PlaybackProgressModal';
+import { computePlaybackPercent, formatPlaybackTimestamp } from '../../utils/playbackTime';
 import '../profile/Profile.css';
 import { useInfiniteScroll } from '../../hooks/useInfiniteScroll';
 import { motion, AnimatePresence } from 'framer-motion';
@@ -37,13 +39,16 @@ export const EntryCard: React.FC<{
     onEdit?: (entry: Entry) => void;
     onDelete?: (id: string) => void;
     onComplete?: (entry: Entry) => void;
+    onProgressUpdated?: (updated: Entry) => void;
+    readOnly?: boolean;
     onClick?: (entry: Entry, details: TmdbDetails | null) => void;
     showWatchingBadge?: boolean;
-}> = ({ entry, onEdit, onDelete: _onDelete, onComplete: _onComplete, onClick, showWatchingBadge = false }) => {
+}> = ({ entry, onEdit, onDelete: _onDelete, onComplete: _onComplete, onProgressUpdated, readOnly = false, onClick, showWatchingBadge = false }) => {
     const navigate = useNavigate();
     const [details, setDetails] = useState<TmdbDetails | null>(null);
     const [imgError, setImgError] = useState(false);
     const [isCompleting, setIsCompleting] = useState(false);
+    const [isProgressOpen, setIsProgressOpen] = useState(false);
 
     const cacheKey = `${entry.type}-${entry.tmdbId}`;
 
@@ -153,6 +158,16 @@ export const EntryCard: React.FC<{
                                                   icon: 'check_circle',
                                                   iconColor: 'text-emerald-500',
                                                   onClick: () => setIsCompleting(true),
+                                              },
+                                          ]
+                                        : []),
+                                    ...((!readOnly && entry.isWatching)
+                                        ? [
+                                              {
+                                                  label: entry.progressSeconds ? 'Update Timestamp' : 'Where I Left Off',
+                                                  icon: 'timer',
+                                                  iconColor: 'text-amber-500',
+                                                  onClick: () => setIsProgressOpen(true),
                                               },
                                           ]
                                         : []),
@@ -266,8 +281,77 @@ export const EntryCard: React.FC<{
                             </span>
                         )}
                     </div>
+                    {entry.isWatching && (entry.progressSeconds || !readOnly) && (() => {
+                        const runtimeSecs = entry.totalRuntimeSeconds || (details?.runtime ? details.runtime * 60 : null);
+                        const pct = computePlaybackPercent(entry.progressSeconds, runtimeSecs);
+                        return (
+                            <div className="mt-2 pt-2 border-t border-black/5 flex flex-col gap-1.5" onClick={(e) => e.stopPropagation()}>
+                                <div className="flex items-center justify-between gap-2">
+                                    {!readOnly ? (
+                                        <button
+                                            type="button"
+                                            onClick={() => setIsProgressOpen(true)}
+                                            className={`inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-[10px] font-black transition-all cursor-pointer ${
+                                                entry.progressSeconds && entry.progressSeconds > 0
+                                                    ? 'bg-[#FFB700] hover:bg-[#E59700] text-[#262626] shadow-2xs'
+                                                    : 'bg-[#FFF9F0] hover:bg-[#FFF3E0] text-[#2D2926] border border-[#FFB700]/35'
+                                            }`}
+                                        >
+                                            <span className="material-symbols-outlined text-[12px]">timer</span>
+                                            <span>
+                                                {entry.progressSeconds && entry.progressSeconds > 0
+                                                    ? `Left at ${formatPlaybackTimestamp(entry.progressSeconds)}`
+                                                    : '+ Save Time'}
+                                            </span>
+                                        </button>
+                                    ) : entry.progressSeconds && entry.progressSeconds > 0 ? (
+                                        <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-[#FFF3E0] text-[#2D2926] text-[10px] font-black">
+                                            <span className="material-symbols-outlined text-[12px] text-[#E59700]">timer</span>
+                                            <span>Left at {formatPlaybackTimestamp(entry.progressSeconds)}</span>
+                                        </span>
+                                    ) : null}
+                                    {pct !== null && (
+                                        <span className="text-[10px] font-extrabold text-[#525252]">
+                                            {pct}%
+                                        </span>
+                                    )}
+                                </div>
+                                {pct !== null && (
+                                    <div className="w-full bg-[#FFF3E0] rounded-full h-1.5 overflow-hidden border border-[#FFB700]/20">
+                                        <div
+                                            className="bg-[#FFB700] h-full rounded-full transition-all duration-300"
+                                            style={{ width: `${pct}%` }}
+                                        />
+                                    </div>
+                                )}
+                            </div>
+                        );
+                    })()}
                 </motion.div>
             </motion.div>
+
+            <PlaybackProgressModal
+                isOpen={isProgressOpen}
+                onClose={() => setIsProgressOpen(false)}
+                title={entry.title}
+                subtitle={
+                    entry.type === 'TV_SHOW' && entry.currentSeason
+                        ? `S${entry.currentSeason}${entry.currentEpisode ? ` E${entry.currentEpisode}` : ''}`
+                        : undefined
+                }
+                initialSeconds={entry.progressSeconds}
+                totalRuntimeSeconds={entry.totalRuntimeSeconds || (details?.runtime ? details.runtime * 60 : null)}
+                onSave={async (nextSeconds) => {
+                    const runtimeSecs = entry.totalRuntimeSeconds || (details?.runtime ? details.runtime * 60 : null);
+                    const updated = await entriesApi.updateProgress(entry.id, {
+                        progressSeconds: nextSeconds,
+                        totalRuntimeSeconds: runtimeSecs,
+                    });
+                    if (onProgressUpdated) {
+                        onProgressUpdated({ ...entry, ...updated });
+                    }
+                }}
+            />
 
             {isCompleting && (
                 <Modal
@@ -692,8 +776,12 @@ export const EntryList: React.FC<EntryListProps> = ({
                             key={entry.id}
                             entry={entry}
                             showWatchingBadge={true}
+                            readOnly={readOnly}
                             onEdit={onEdit}
                             onDelete={readOnly ? undefined : handleDelete}
+                            onProgressUpdated={(updated) => {
+                                setEntries((prev) => prev.map((it) => (it.id === updated.id ? updated : it)));
+                            }}
                             onClick={(entry) => {
                                 const mediaType = entry.type === 'TV_SHOW' ? 'tv' : 'movie';
                                 navigate(`/watch-hive/details/${mediaType}/${entry.tmdbId}`, {
