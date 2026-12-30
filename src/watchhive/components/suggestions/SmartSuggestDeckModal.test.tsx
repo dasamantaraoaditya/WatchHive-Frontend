@@ -12,6 +12,9 @@ vi.mock('../../services/suggestions.service', () => ({
 
 vi.mock('../common', () => ({
     WatchlistButton: () => <button type="button">Watchlist</button>,
+    Skeleton: ({ className }: { className?: string }) => (
+        <div data-testid="skeleton-box" className={className} />
+    ),
 }));
 
 vi.mock('../entries/EntryForm', () => ({
@@ -23,7 +26,7 @@ describe('SmartSuggestDeckModal', () => {
         vi.clearAllMocks();
     });
 
-    it('renders the suggested movie title with explicit white text over dark poster scrim', async () => {
+    it('renders the movie title on the white card surface outside the poster frame with high-contrast charcoal text', async () => {
         vi.mocked(suggestionsApi.getSmartSuggestions).mockResolvedValue({
             mode: 'social',
             items: [
@@ -53,7 +56,23 @@ describe('SmartSuggestDeckModal', () => {
         const heading = await waitFor(() =>
             screen.getByRole('heading', { level: 4, name: 'Inception' })
         );
+        const posterFrame = screen.getByTestId('smartsuggest-poster-frame');
 
-        expect(heading.className).toContain('text-white');
+        expect(posterFrame.contains(heading)).toBe(false);
+        expect(heading.className).toContain('text-[#2D2926]');
+        expect(heading.className).not.toContain('text-white');
+    });
+
+    it('renders WatchersHive skeleton loaders while fetching recommendations', () => {
+        vi.mocked(suggestionsApi.getSmartSuggestions).mockReturnValue(new Promise(() => {}));
+
+        render(
+            <MemoryRouter>
+                <SmartSuggestDeckModal isOpen={true} onClose={vi.fn()} />
+            </MemoryRouter>
+        );
+
+        expect(screen.getByTestId('smartsuggest-skeleton')).toBeInTheDocument();
+        expect(screen.getAllByTestId('skeleton-box').length).toBeGreaterThan(0);
     });
 });
