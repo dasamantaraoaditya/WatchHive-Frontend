@@ -219,6 +219,7 @@ export const EntryForm: React.FC<EntryFormProps> = ({ entry, prefillData, onSucc
         seasons: Array.isArray((entry as any)?.seasons) && (entry as any).seasons.length > 0
             ? (entry as any).seasons.map(Number).filter((n: number) => !isNaN(n) && n > 0)
             : (entry?.currentSeason != null ? [Number(entry.currentSeason)] : (prefillData?.currentSeason != null ? [Number(prefillData.currentSeason)] : undefined)),
+        progressSeconds: entry?.progressSeconds ?? null,
     });
 
     // ── UI state ──
@@ -662,6 +663,9 @@ export const EntryForm: React.FC<EntryFormProps> = ({ entry, prefillData, onSucc
             } else {
                 payload.seasons = null;
                 payload.currentSeason = null;
+            }
+            if (!payload.isWatching) {
+                payload.progressSeconds = null;
             }
 
             // Group Watch Tagging (Watch Buddies)
@@ -1567,6 +1571,77 @@ export const EntryForm: React.FC<EntryFormProps> = ({ entry, prefillData, onSucc
                                                     </button>
                                                 </div>
                                             )}
+                                        </div>
+
+                                        {/* Optional Playback Bookmark inside Currently Watching */}
+                                        <div className="flex flex-col gap-2 p-3 bg-white/90 border border-[#ffb700]/25 rounded-2xl">
+                                            <div className="flex items-center justify-between gap-2 flex-wrap">
+                                                <div className="flex items-center gap-2">
+                                                    <span className="material-symbols-outlined text-[18px] text-[#E59700]">
+                                                        timer
+                                                    </span>
+                                                    <span className="text-xs font-black uppercase tracking-wider text-[#2D2926]">
+                                                        Where You Left Off (Optional)
+                                                    </span>
+                                                </div>
+                                                {formData.progressSeconds && formData.progressSeconds > 0 && (
+                                                    <button
+                                                        type="button"
+                                                        onClick={() => setFormData((prev) => ({ ...prev, progressSeconds: null }))}
+                                                        className="text-[10px] font-black uppercase tracking-wider text-[#525252] hover:text-[#2D2926] cursor-pointer"
+                                                    >
+                                                        Clear
+                                                    </button>
+                                                )}
+                                            </div>
+                                            <div className="flex flex-wrap items-center gap-2">
+                                                <div className="flex items-center gap-1.5 bg-[#FFF9F0] border border-[#E5E5E5] rounded-xl px-2.5 py-1.5">
+                                                    <input
+                                                        type="number"
+                                                        min={0}
+                                                        max={23}
+                                                        value={Math.floor((formData.progressSeconds || 0) / 3600)}
+                                                        onChange={(e) => {
+                                                            const h = Math.max(0, Math.min(23, parseInt(e.target.value || '0', 10) || 0));
+                                                            const rem = (formData.progressSeconds || 0) % 3600;
+                                                            const next = h * 3600 + rem;
+                                                            setFormData((prev) => ({ ...prev, progressSeconds: next > 0 ? next : null }));
+                                                        }}
+                                                        aria-label="Hours left off"
+                                                        className="w-10 text-center bg-transparent text-xs font-black text-[#2D2926] focus:outline-none"
+                                                    />
+                                                    <span className="text-[10px] font-black text-[#737373]">h</span>
+                                                    <input
+                                                        type="number"
+                                                        min={0}
+                                                        max={59}
+                                                        value={Math.floor(((formData.progressSeconds || 0) % 3600) / 60)}
+                                                        onChange={(e) => {
+                                                            const m = Math.max(0, Math.min(59, parseInt(e.target.value || '0', 10) || 0));
+                                                            const hSec = Math.floor((formData.progressSeconds || 0) / 3600) * 3600;
+                                                            const next = hSec + m * 60;
+                                                            setFormData((prev) => ({ ...prev, progressSeconds: next > 0 ? next : null }));
+                                                        }}
+                                                        aria-label="Minutes left off"
+                                                        className="w-10 text-center bg-transparent text-xs font-black text-[#2D2926] focus:outline-none"
+                                                    />
+                                                    <span className="text-[10px] font-black text-[#737373]">m</span>
+                                                </div>
+                                                {[15, 30, 45, 60].map((mins) => (
+                                                    <button
+                                                        key={mins}
+                                                        type="button"
+                                                        onClick={() => setFormData((prev) => ({ ...prev, progressSeconds: mins * 60 }))}
+                                                        className={`px-2.5 py-1 rounded-xl text-[11px] font-black border cursor-pointer transition-colors ${
+                                                            formData.progressSeconds === mins * 60
+                                                                ? 'bg-[#FFB700] border-[#E59700] text-[#262626]'
+                                                                : 'bg-[#FFF9F0] hover:bg-[#FFF3E0] border-[#E5E5E5] text-[#2D2926]'
+                                                        }`}
+                                                    >
+                                                        {mins >= 60 ? `${mins / 60}h` : `${mins}m`}
+                                                    </button>
+                                                ))}
+                                            </div>
                                         </div>
 
                                         <div className="p-3 bg-emerald-500/[0.08] border border-emerald-500/20 rounded-2xl flex items-center gap-2.5">
