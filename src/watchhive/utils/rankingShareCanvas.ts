@@ -24,7 +24,7 @@ export const STORY_WIDTH = 1080;
 export const STORY_HEIGHT = 1920;
 
 export function buildRankingShareUrl(userId: string | undefined | null, stackId: string, origin?: string): string {
-    const base = origin || (typeof window !== 'undefined' ? window.location.origin : 'https://watchershive.com');
+    const base = origin || (typeof window !== 'undefined' ? window.location.origin : 'https://www.watchershive.com');
     const cleanStackId = encodeURIComponent(stackId);
     if (userId && userId.trim().length > 0) {
         return `${base}/watch-hive/profile/${encodeURIComponent(userId.trim())}?tab=rankings&stackId=${cleanStackId}`;

@@ -106,6 +106,8 @@ export interface GetEntriesParams {
     tag?: string;
     isWatching?: boolean;
     watchedWithUserId?: string;
+    suggestedByUserId?: string;
+    suggestedOnly?: boolean;
     search?: string;
     limit?: number; // Default should be 10
     offset?: number;

@@ -1,13 +1,14 @@
-import React, { useState, useEffect, useCallback } from 'react';
+import React, { useState, useEffect, useCallback, useMemo } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { suggestionsApi, GroupedSuggestion, SmartSuggestItem, SmartSuggestMode } from '../../services/suggestions.service';
 import apiClient from '../../services/api.js';
 import { SuggestionCard } from './SuggestionCard';
 import { SmartSuggestCard } from './SmartSuggestCard';
 import { SmartSuggestDeckModal } from './SmartSuggestDeckModal';
-import { SkeletonCard, SkeletonGrid, ErrorState, FilterBar, Modal } from '../common';
+import { SkeletonCard, SkeletonGrid, ErrorState, FilterBar, Modal, SuggestorFilterOption } from '../common';
 import { useInfiniteScroll } from '../../hooks/useInfiniteScroll';
 import { EntryForm } from '../entries/EntryForm';
+import { useSuggestors, invalidateSuggestorsCache } from '../../hooks/useSuggestors';
 
 interface SuggestionsTabProps {
     searchQuery?: string;
@@ -36,6 +37,12 @@ export const SuggestionsTab: React.FC<SuggestionsTabProps> = ({
     const [isLoading, setIsLoading] = useState(true);
     const [error, setError] = useState<string | null>(null);
     const [sortBy, setSortBy] = useState('recent-desc');
+    const [suggestedByFilter, setSuggestedByFilter] = useState<string | null>(null);
+    const {
+        suggestorOptions: apiSuggestors,
+        isLoading: isSuggestorsLoading,
+        refresh: refreshSuggestors,
+    } = useSuggestors('suggestions', true);
     const [entryFormPrefill, setEntryFormPrefill] = useState<{
         tmdbId: number;
         title: string;
@@ -128,9 +135,77 @@ export const SuggestionsTab: React.FC<SuggestionsTabProps> = ({
         // eslint-disable-next-line react-hooks/exhaustive-deps
     }, [subTab, smartMode]);
 
+    const receivedSuggestorOptions: SuggestorFilterOption[] = useMemo(() => {
+        const map = new Map<string, SuggestorFilterOption>();
+        for (const s of apiSuggestors) {
+            map.set(s.id, { ...s, count: 0 });
+        }
+        for (const group of receivedGroups) {
+            const seenInGroup = new Set<string>();
+            for (const s of group.suggestors || []) {
+                if (!s?.id || seenInGroup.has(s.id)) continue;
+                seenInGroup.add(s.id);
+                const existing = map.get(s.id);
+                if (existing) {
+                    existing.count += 1;
+                } else {
+                    map.set(s.id, {
+                        id: s.id,
+                        username: s.username,
+                        displayName: s.displayName,
+                        profilePictureUrl: s.profilePictureUrl,
+                        count: 1,
+                        totalCount: 1,
+                    });
+                }
+            }
+        }
+        return Array.from(map.values()).sort((a, b) => {
+            if (b.count !== a.count) return b.count - a.count;
+            if ((b.totalCount ?? 0) !== (a.totalCount ?? 0)) return (b.totalCount ?? 0) - (a.totalCount ?? 0);
+            return (a.displayName || a.username).localeCompare(b.displayName || b.username);
+        });
+    }, [apiSuggestors, receivedGroups]);
+
+    const smartSuggestorOptions: SuggestorFilterOption[] = useMemo(() => {
+        const map = new Map<string, SuggestorFilterOption>();
+        for (const s of apiSuggestors) {
+            map.set(s.id, { ...s, count: 0 });
+        }
+        for (const item of smartItems) {
+            const s = item.suggestedBy;
+            if (!s?.id) continue;
+            const existing = map.get(s.id);
+            if (existing) {
+                existing.count += 1;
+            } else {
+                map.set(s.id, {
+                    id: s.id,
+                    username: s.username,
+                    displayName: s.displayName,
+                    profilePictureUrl: s.profilePictureUrl,
+                    count: 1,
+                    totalCount: 1,
+                });
+            }
+        }
+        return Array.from(map.values()).sort((a, b) => {
+            if (b.count !== a.count) return b.count - a.count;
+            if ((b.totalCount ?? 0) !== (a.totalCount ?? 0)) return (b.totalCount ?? 0) - (a.totalCount ?? 0);
+            return (a.displayName || a.username).localeCompare(b.displayName || b.username);
+        });
+    }, [apiSuggestors, smartItems]);
+
     const activeGroups = subTab === 'received' ? receivedGroups : sentGroups;
 
     const filteredSmartItems = smartItems.filter(item => {
+        if (suggestedByFilter) {
+            if (suggestedByFilter === 'any') {
+                if (!item.suggestedBy?.id) return false;
+            } else if (item.suggestedBy?.id !== suggestedByFilter) {
+                return false;
+            }
+        }
         if (!searchQuery) return true;
         return (
             item.title.toLowerCase().includes(searchQuery.toLowerCase()) ||
@@ -141,6 +216,10 @@ export const SuggestionsTab: React.FC<SuggestionsTabProps> = ({
 
     const filteredGroups = activeGroups
         .filter(group => {
+            if (subTab === 'received' && suggestedByFilter && suggestedByFilter !== 'any') {
+                const matchesSuggestor = (group.suggestors || []).some(s => s.id === suggestedByFilter);
+                if (!matchesSuggestor) return false;
+            }
             if (!searchQuery) return true;
             return (
                 group.title.toLowerCase().includes(searchQuery.toLowerCase()) ||
@@ -300,6 +379,10 @@ export const SuggestionsTab: React.FC<SuggestionsTabProps> = ({
                             { value: 'title-asc', label: 'Title: A-Z' },
                             { value: 'title-desc', label: 'Title: Z-A' }
                         ]}
+                        suggestedByFilter={suggestedByFilter}
+                        onSuggestedByFilterChange={setSuggestedByFilter}
+                        suggestorOptions={smartSuggestorOptions}
+                        suggestorsLoading={isSuggestorsLoading}
                         count={filteredSmartItems.length}
                         countLabel="Smart Recommendations"
                         isLoading={isSmartLoading}
@@ -313,10 +396,26 @@ export const SuggestionsTab: React.FC<SuggestionsTabProps> = ({
                             <div className="w-20 h-20 rounded-full bg-[#FFF9F0] flex items-center justify-center mb-5 border border-[#ffb700]/20 relative">
                                 <span className="material-symbols-outlined text-4xl text-[#ffb700]">psychology</span>
                             </div>
-                            <h3 className="text-2xl font-black text-[#2D2926] mb-2">Building Your Taste Graph</h3>
+                            <h3 className="text-2xl font-black text-[#2D2926] mb-2">
+                                {suggestedByFilter || searchQuery ? 'No Matching Recommendations' : 'Building Your Taste Graph'}
+                            </h3>
                             <p className="text-slate-400 font-bold max-w-sm mx-auto leading-relaxed mb-6">
-                                SmartSuggest learns from the movies you log and your hive interactions. Log a few more watches or connect with friends to see customized recommendations!
+                                {suggestedByFilter || searchQuery
+                                    ? 'No smart recommendations match your current search or Suggested By filter.'
+                                    : 'SmartSuggest learns from the movies you log and your hive interactions. Log a few more watches or connect with friends to see customized recommendations!'}
                             </p>
+                            {(suggestedByFilter || searchQuery) && (
+                                <button
+                                    type="button"
+                                    onClick={() => {
+                                        if (onSearchChange) onSearchChange('');
+                                        setSuggestedByFilter(null);
+                                    }}
+                                    className="bg-slate-100 hover:bg-slate-200 text-[#2D2926] font-black py-2.5 px-6 rounded-xl text-xs uppercase tracking-wider transition-all cursor-pointer"
+                                >
+                                    Clear All Filters
+                                </button>
+                            )}
                         </div>
                     ) : (
                         <div className="watchlist-grid outline-none">
@@ -351,8 +450,12 @@ export const SuggestionsTab: React.FC<SuggestionsTabProps> = ({
                             { value: 'title-asc', label: 'Title: A-Z' },
                             { value: 'title-desc', label: 'Title: Z-A' }
                         ]}
+                        suggestedByFilter={subTab === 'received' ? suggestedByFilter : undefined}
+                        onSuggestedByFilterChange={subTab === 'received' ? setSuggestedByFilter : undefined}
+                        suggestorOptions={subTab === 'received' ? receivedSuggestorOptions : undefined}
+                        suggestorsLoading={subTab === 'received' ? isSuggestorsLoading : undefined}
                         count={filteredGroups.length}
-                        countLabel={searchQuery ? (subTab === 'received' ? "Matching Suggestions" : "Matching Items") : (subTab === 'received' ? "Titles Suggested" : "Items Suggested")}
+                        countLabel={searchQuery || (subTab === 'received' && suggestedByFilter) ? (subTab === 'received' ? "Matching Suggestions" : "Matching Items") : (subTab === 'received' ? "Titles Suggested" : "Items Suggested")}
                         isLoading={isLoading}
                     />
 
@@ -367,11 +470,11 @@ export const SuggestionsTab: React.FC<SuggestionsTabProps> = ({
                             <div className="w-20 h-20 rounded-full bg-[#FFF9F0] flex items-center justify-center mb-5 border border-[#ffb700]/20 relative">
                                 <span className="absolute -inset-1.5 bg-[#ffb700]/10 rounded-full blur-lg opacity-40"></span>
                                 <span className="material-symbols-outlined text-4xl text-[#ffb700] relative z-10">
-                                    {searchQuery ? "travel_explore" : (subTab === 'received' ? "auto_awesome" : "send")}
+                                    {searchQuery || (subTab === 'received' && suggestedByFilter) ? "travel_explore" : (subTab === 'received' ? "auto_awesome" : "send")}
                                 </span>
                             </div>
                             <h3 className="text-2xl font-black text-[#2D2926] mb-2">
-                                {searchQuery 
+                                {searchQuery || (subTab === 'received' && suggestedByFilter)
                                     ? (subTab === 'received' ? "No matching suggestions" : "No matching suggested items")
                                     : (subTab === 'received' ? "No suggestions yet" : "No suggested items yet")
                                 }
@@ -379,18 +482,33 @@ export const SuggestionsTab: React.FC<SuggestionsTabProps> = ({
                             <p className="text-slate-400 font-bold max-w-sm mx-auto leading-relaxed mb-6">
                                 {searchQuery
                                     ? `We couldn't find any ${subTab === 'received' ? 'suggestions' : 'suggested items'} matching "${searchQuery}"`
-                                    : (subTab === 'received'
-                                        ? "When your friends suggest movies or shows to you, they will appear here!"
-                                        : "You haven't suggested any movies or shows to friends yet. Suggest your favorite titles from any movie or show's details page!")}
+                                    : (subTab === 'received' && suggestedByFilter)
+                                        ? "No suggestions found from this friend yet."
+                                        : (subTab === 'received'
+                                            ? "When your friends suggest movies or shows to you, they will appear here!"
+                                            : "You haven't suggested any movies or shows to friends yet. Suggest your favorite titles from any movie or show's details page!")}
                             </p>
                             <div className="flex flex-wrap items-center justify-center gap-3">
-                                <button
-                                    onClick={() => navigate('/watch-hive/search?tab=people')}
-                                    className="bg-white hover:bg-slate-50 border border-slate-200 text-slate-700 font-black py-3 px-5 rounded-2xl text-xs uppercase tracking-wider transition-all shadow-2xs flex items-center gap-2 cursor-pointer"
-                                >
-                                    <span className="material-symbols-outlined text-lg text-[#ffb700]">person_search</span>
-                                    <span>Find Friends to Follow</span>
-                                </button>
+                                {(searchQuery || (subTab === 'received' && suggestedByFilter)) ? (
+                                    <button
+                                        type="button"
+                                        onClick={() => {
+                                            if (onSearchChange) onSearchChange('');
+                                            setSuggestedByFilter(null);
+                                        }}
+                                        className="bg-slate-100 hover:bg-slate-200 text-[#2D2926] font-black py-2.5 px-6 rounded-xl text-xs uppercase tracking-wider transition-all cursor-pointer"
+                                    >
+                                        Clear All Filters
+                                    </button>
+                                ) : (
+                                    <button
+                                        onClick={() => navigate('/watch-hive/search?tab=people')}
+                                        className="bg-white hover:bg-slate-50 border border-slate-200 text-slate-700 font-black py-3 px-5 rounded-2xl text-xs uppercase tracking-wider transition-all shadow-2xs flex items-center gap-2 cursor-pointer"
+                                    >
+                                        <span className="material-symbols-outlined text-lg text-[#ffb700]">person_search</span>
+                                        <span>Find Friends to Follow</span>
+                                    </button>
+                                )}
                             </div>
                         </div>
                     ) : (
@@ -461,6 +579,8 @@ export const SuggestionsTab: React.FC<SuggestionsTabProps> = ({
                             if (entryFormPrefill.suggestionIds) {
                                 await Promise.all(entryFormPrefill.suggestionIds.map(id => suggestionsApi.deleteSuggestion(id)));
                             }
+                            invalidateSuggestorsCache();
+                            refreshSuggestors();
                             setEntryFormPrefill(null);
                             fetchSuggestions();
                         }}

@@ -1,5 +1,6 @@
-import React from 'react';
+import React, { useState, useRef, useEffect, useMemo } from 'react';
 import { BeeLoader } from './BeeLoader';
+import { Avatar } from './Avatar';
 
 interface SortOption {
     value: string;
@@ -12,6 +13,17 @@ export interface TypeFilterOption {
     icon?: string;
 }
 
+export interface SuggestorFilterOption {
+    id: string;
+    username: string;
+    displayName: string | null;
+    profilePictureUrl: string | null;
+    count: number;
+    totalCount?: number;
+    isFollowing?: boolean;
+    isFriend?: boolean;
+}
+
 interface FilterBarProps {
     search?: string;
     onSearchChange?: (value: string) => void;
@@ -21,6 +33,10 @@ interface FilterBarProps {
     typeFilter?: string | null;
     onTypeFilterChange?: (value: string | null) => void;
     typeOptions?: TypeFilterOption[];
+    suggestedByFilter?: string | null;
+    onSuggestedByFilterChange?: (value: string | null) => void;
+    suggestorOptions?: SuggestorFilterOption[];
+    suggestorsLoading?: boolean;
     placeholder?: string;
     count?: number;
     countLabel?: string;
@@ -36,11 +52,66 @@ export const FilterBar: React.FC<FilterBarProps> = ({
     typeFilter,
     onTypeFilterChange,
     typeOptions,
+    suggestedByFilter,
+    onSuggestedByFilterChange,
+    suggestorOptions = [],
+    suggestorsLoading = false,
     placeholder = "Search items...",
     count,
     countLabel = "items",
     isLoading = false
 }) => {
+    const [suggestMenuOpen, setSuggestMenuOpen] = useState(false);
+    const [friendSearch, setFriendSearch] = useState('');
+    const suggestMenuRef = useRef<HTMLDivElement>(null);
+
+    useEffect(() => {
+        if (!suggestMenuOpen) {
+            setFriendSearch('');
+            return;
+        }
+        const handleClickOutside = (event: MouseEvent | TouchEvent) => {
+            if (suggestMenuRef.current && !suggestMenuRef.current.contains(event.target as Node)) {
+                setSuggestMenuOpen(false);
+            }
+        };
+        const handleEscape = (event: KeyboardEvent) => {
+            if (event.key === 'Escape') {
+                setSuggestMenuOpen(false);
+            }
+        };
+        document.addEventListener('mousedown', handleClickOutside);
+        document.addEventListener('touchstart', handleClickOutside);
+        document.addEventListener('keydown', handleEscape);
+        return () => {
+            document.removeEventListener('mousedown', handleClickOutside);
+            document.removeEventListener('touchstart', handleClickOutside);
+            document.removeEventListener('keydown', handleEscape);
+        };
+    }, [suggestMenuOpen]);
+
+    const selectedSuggestor = useMemo(
+        () => (suggestedByFilter && suggestedByFilter !== 'any'
+            ? suggestorOptions.find((u) => u.id === suggestedByFilter) || null
+            : null),
+        [suggestedByFilter, suggestorOptions]
+    );
+
+    const filteredSuggestors = useMemo(() => {
+        const q = friendSearch.trim().toLowerCase();
+        if (!q) return suggestorOptions;
+        return suggestorOptions.filter(
+            (u) =>
+                u.username.toLowerCase().includes(q) ||
+                (u.displayName && u.displayName.toLowerCase().includes(q))
+        );
+    }, [suggestorOptions, friendSearch]);
+
+    const totalSuggestionsInTab = useMemo(
+        () => suggestorOptions.reduce((sum, s) => sum + s.count, 0),
+        [suggestorOptions]
+    );
+
     const defaultTypeOptions: TypeFilterOption[] = [
         { value: null, label: 'All', icon: 'grid_view' },
         { value: 'MOVIE', label: 'Movies', icon: 'movie' },
@@ -167,10 +238,10 @@ export const FilterBar: React.FC<FilterBarProps> = ({
                 </div>
             </div>
 
-            {/* Type Filter Chips Row (if onTypeFilterChange is provided) */}
-            {onTypeFilterChange && (
-                <div className="flex items-center gap-1.5 sm:gap-2 overflow-x-auto no-scrollbar py-0.5">
-                    {currentTypeOptions.map((opt) => {
+            {/* Filter Chips Row: Media Type + Suggested By */}
+            {(onTypeFilterChange || onSuggestedByFilterChange) && (
+                <div className="flex flex-wrap items-center gap-1.5 sm:gap-2 py-0.5 relative">
+                    {onTypeFilterChange && currentTypeOptions.map((opt) => {
                         const isSelected = typeFilter === opt.value || (!typeFilter && opt.value === null);
                         return (
                             <button
@@ -192,6 +263,248 @@ export const FilterBar: React.FC<FilterBarProps> = ({
                             </button>
                         );
                     })}
+
+                    {onTypeFilterChange && onSuggestedByFilterChange && (
+                        <span className="hidden sm:inline-block h-5 w-px bg-black/10 mx-0.5 shrink-0" aria-hidden="true" />
+                    )}
+
+                    {onSuggestedByFilterChange && (
+                        <div className="relative" ref={suggestMenuRef}>
+                            <div className="inline-flex items-center">
+                                <button
+                                    type="button"
+                                    aria-haspopup="listbox"
+                                    aria-expanded={suggestMenuOpen}
+                                    onClick={() => setSuggestMenuOpen((open) => !open)}
+                                    className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-black uppercase tracking-wider transition-all cursor-pointer ${
+                                        suggestedByFilter
+                                            ? 'bg-[#ffb700] text-[#2D2926] shadow-sm ring-1 ring-[#ffb700]'
+                                            : 'bg-white/85 border border-[#ffb700]/30 text-[#2D2926]/80 hover:bg-[#FFF9F0] hover:text-[#2D2926] hover:border-[#ffb700]'
+                                    } ${suggestedByFilter ? 'pr-7' : ''}`}
+                                >
+                                    {selectedSuggestor ? (
+                                        <>
+                                            <Avatar
+                                                src={selectedSuggestor.profilePictureUrl}
+                                                name={selectedSuggestor.displayName || selectedSuggestor.username}
+                                                size="xxs"
+                                                className="w-4 h-4 shrink-0"
+                                            />
+                                            <span className="normal-case tracking-normal font-extrabold max-w-[140px] truncate">
+                                                From {selectedSuggestor.displayName || `@${selectedSuggestor.username}`}
+                                            </span>
+                                        </>
+                                    ) : suggestedByFilter === 'any' ? (
+                                        <>
+                                            <span className="material-symbols-outlined text-[15px]">recommend</span>
+                                            <span>All Suggestions</span>
+                                        </>
+                                    ) : suggestedByFilter ? (
+                                        <>
+                                            <span className="material-symbols-outlined text-[15px]">person_search</span>
+                                            <span>Filtered Suggestor</span>
+                                        </>
+                                    ) : (
+                                        <>
+                                            <span className="material-symbols-outlined text-[15px] text-[#b07d00]">recommend</span>
+                                            <span>Suggested By</span>
+                                            <span className="material-symbols-outlined text-[15px] opacity-70">keyboard_arrow_down</span>
+                                        </>
+                                    )}
+                                </button>
+
+                                {suggestedByFilter && (
+                                    <button
+                                        type="button"
+                                        aria-label="Clear Suggested By filter"
+                                        title="Clear Suggested By filter"
+                                        onClick={(e) => {
+                                            e.stopPropagation();
+                                            onSuggestedByFilterChange(null);
+                                            setSuggestMenuOpen(false);
+                                        }}
+                                        className="absolute right-1.5 top-1/2 -translate-y-1/2 w-5 h-5 rounded-full flex items-center justify-center text-[#2D2926] hover:bg-black/10 transition-colors cursor-pointer"
+                                    >
+                                        <span className="material-symbols-outlined text-[14px] font-bold">close</span>
+                                    </button>
+                                )}
+                            </div>
+
+                            {suggestMenuOpen && (
+                                <>
+                                    {/* Mobile subtle backdrop for quick tap-to-close */}
+                                    <div
+                                        className="fixed inset-0 z-40 sm:hidden bg-black/20"
+                                        onClick={() => setSuggestMenuOpen(false)}
+                                    />
+                                    <div
+                                        role="listbox"
+                                        aria-label="Filter by who suggested to you"
+                                        className="fixed inset-x-4 bottom-4 sm:inset-x-auto sm:bottom-auto sm:absolute sm:left-0 sm:top-full sm:mt-2 z-50 sm:w-80 bg-white rounded-2xl border border-[#ffb700]/30 shadow-xl overflow-hidden animate-[fade-in_0.15s_ease-out]"
+                                    >
+                                        <div className="flex items-center justify-between px-4 py-3 bg-[#FFF9F0] border-b border-[#ffb700]/20">
+                                            <div className="flex items-center gap-2">
+                                                <span className="material-symbols-outlined text-[18px] text-[#ffb700]">recommend</span>
+                                                <span className="text-[11px] font-black uppercase tracking-wider text-[#2D2926]">
+                                                    Suggested To Me By
+                                                </span>
+                                            </div>
+                                            <button
+                                                type="button"
+                                                aria-label="Close Suggested By menu"
+                                                onClick={() => setSuggestMenuOpen(false)}
+                                                className="p-1 rounded-lg text-[#2D2926]/60 hover:text-[#2D2926] hover:bg-black/5 transition-colors cursor-pointer"
+                                            >
+                                                <span className="material-symbols-outlined text-[18px]">close</span>
+                                            </button>
+                                        </div>
+
+                                        {suggestorOptions.length > 3 && (
+                                            <div className="p-2.5 border-b border-black/5 bg-white">
+                                                <div className="relative">
+                                                    <span className="material-symbols-outlined text-[16px] text-[#2D2926]/40 absolute left-2.5 top-1/2 -translate-y-1/2">
+                                                        search
+                                                    </span>
+                                                    <input
+                                                        type="text"
+                                                        value={friendSearch}
+                                                        onChange={(e) => setFriendSearch(e.target.value)}
+                                                        placeholder="Find a friend..."
+                                                        className="w-full pl-8 pr-3 py-1.5 bg-[#FFF9F0]/60 border border-[#ffb700]/25 rounded-xl text-xs font-medium text-[#2D2926] placeholder-[#2D2926]/40 focus:outline-none focus:border-[#ffb700]"
+                                                    />
+                                                </div>
+                                            </div>
+                                        )}
+
+                                        <div className="max-h-72 overflow-y-auto p-1.5 flex flex-col gap-0.5">
+                                            <button
+                                                type="button"
+                                                role="option"
+                                                aria-selected={!suggestedByFilter}
+                                                onClick={() => {
+                                                    onSuggestedByFilterChange(null);
+                                                    setSuggestMenuOpen(false);
+                                                }}
+                                                className={`w-full flex items-center justify-between px-3 py-2 rounded-xl text-xs font-bold transition-colors cursor-pointer ${
+                                                    !suggestedByFilter
+                                                        ? 'bg-[#ffb700]/20 text-[#2D2926]'
+                                                        : 'text-[#2D2926]/80 hover:bg-[#FFF9F0]'
+                                                }`}
+                                            >
+                                                <span className="flex items-center gap-2">
+                                                    <span className="material-symbols-outlined text-[16px]">grid_view</span>
+                                                    <span>All Titles</span>
+                                                </span>
+                                                {!suggestedByFilter && (
+                                                    <span className="material-symbols-outlined text-[16px] text-[#b07d00]">check_circle</span>
+                                                )}
+                                            </button>
+
+                                            <button
+                                                type="button"
+                                                role="option"
+                                                aria-selected={suggestedByFilter === 'any'}
+                                                onClick={() => {
+                                                    onSuggestedByFilterChange('any');
+                                                    setSuggestMenuOpen(false);
+                                                }}
+                                                className={`w-full flex items-center justify-between px-3 py-2 rounded-xl text-xs font-bold transition-colors cursor-pointer ${
+                                                    suggestedByFilter === 'any'
+                                                        ? 'bg-[#ffb700]/20 text-[#2D2926]'
+                                                        : 'text-[#2D2926]/80 hover:bg-[#FFF9F0]'
+                                                }`}
+                                            >
+                                                <span className="flex items-center gap-2">
+                                                    <span className="material-symbols-outlined text-[16px] text-[#b07d00]">auto_awesome</span>
+                                                    <span>All Friend Suggestions</span>
+                                                </span>
+                                                <span className="flex items-center gap-1.5">
+                                                    {totalSuggestionsInTab > 0 && (
+                                                        <span className="text-[10px] font-black px-1.5 py-0.5 rounded-full bg-[#ffb700]/20 text-[#2D2926]">
+                                                            {totalSuggestionsInTab}
+                                                        </span>
+                                                    )}
+                                                    {suggestedByFilter === 'any' && (
+                                                        <span className="material-symbols-outlined text-[16px] text-[#b07d00]">check_circle</span>
+                                                    )}
+                                                </span>
+                                            </button>
+
+                                            <div className="h-px bg-black/5 my-1" />
+
+                                            {suggestorsLoading && suggestorOptions.length === 0 ? (
+                                                <div className="py-4 text-center text-xs font-semibold text-[#2D2926]/50">
+                                                    Loading friends...
+                                                </div>
+                                            ) : filteredSuggestors.length === 0 ? (
+                                                <div className="py-4 px-3 text-center text-xs font-medium text-[#2D2926]/50">
+                                                    {suggestorOptions.length === 0
+                                                        ? 'No friend suggestions recorded yet.'
+                                                        : `No friends matching "${friendSearch}"`}
+                                                </div>
+                                            ) : (
+                                                filteredSuggestors.map((friend) => {
+                                                    const isSelected = suggestedByFilter === friend.id;
+                                                    const displayName = friend.displayName || friend.username;
+                                                    return (
+                                                        <button
+                                                            key={friend.id}
+                                                            type="button"
+                                                            role="option"
+                                                            aria-selected={isSelected}
+                                                            onClick={() => {
+                                                                onSuggestedByFilterChange(friend.id);
+                                                                setSuggestMenuOpen(false);
+                                                            }}
+                                                            className={`w-full flex items-center justify-between gap-2 px-3 py-2 rounded-xl text-left transition-colors cursor-pointer ${
+                                                                isSelected
+                                                                    ? 'bg-[#ffb700]/20 text-[#2D2926]'
+                                                                    : 'hover:bg-[#FFF9F0] text-[#2D2926]'
+                                                            } ${friend.count === 0 ? 'opacity-65' : ''}`}
+                                                        >
+                                                            <div className="flex items-center gap-2.5 min-w-0">
+                                                                <Avatar
+                                                                    src={friend.profilePictureUrl}
+                                                                    name={displayName}
+                                                                    size="xs"
+                                                                    className="shrink-0"
+                                                                />
+                                                                <div className="min-w-0">
+                                                                    <div className="text-xs font-bold text-[#2D2926] truncate">
+                                                                        {displayName}
+                                                                    </div>
+                                                                    <div className="text-[10px] font-semibold text-[#2D2926]/55 truncate">
+                                                                        @{friend.username}
+                                                                        {friend.isFriend === false && friend.count > 0 ? ' · Past suggestor' : ''}
+                                                                    </div>
+                                                                </div>
+                                                            </div>
+                                                            <div className="flex items-center gap-1.5 shrink-0">
+                                                                <span
+                                                                    className={`text-[10px] font-black px-2 py-0.5 rounded-full ${
+                                                                        friend.count > 0
+                                                                            ? 'bg-[#ffb700] text-[#2D2926]'
+                                                                            : 'bg-black/5 text-[#2D2926]/50'
+                                                                    }`}
+                                                                >
+                                                                    {friend.count}
+                                                                </span>
+                                                                {isSelected && (
+                                                                    <span className="material-symbols-outlined text-[16px] text-[#b07d00]">
+                                                                        check_circle
+                                                                    </span>
+                                                                )}
+                                                            </div>
+                                                        </button>
+                                                    );
+                                                })
+                                            )}
+                                        </div>
+                                    </div>
+                                </>
+                            )}
+                        </div>
+                    )}
                 </div>
             )}
         </div>

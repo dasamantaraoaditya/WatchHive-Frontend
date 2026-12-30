@@ -1,5 +1,6 @@
 import React, { useState, useEffect } from 'react';
 import whLogo from '../../assets/images/watchhive-logo.png';
+import { openNativeApp } from '../../utils/appReachability';
 import './OpenInAppBanner.css';
 
 export const OpenInAppBanner: React.FC = () => {
@@ -23,25 +24,14 @@ export const OpenInAppBanner: React.FC = () => {
         }
     }, []);
 
-    const handleOpenApp = () => {
+    const attemptOpenApp = (fallbackToStore: boolean) => {
         const fullPath = window.location.pathname + window.location.search + window.location.hash;
-        const cleanPath = fullPath.replace(/^\/+/, '');
-
-        if (isAndroid) {
-            // Android Chrome Intent syntax directly launches com.watchhive.watchhive_mobile
-            const intentUrl = `intent://watchershive.com/${cleanPath}#Intent;scheme=https;package=com.watchhive.watchhive_mobile;end`;
-            window.location.href = intentUrl;
-
-            // Secondary fallback to custom scheme
-            setTimeout(() => {
-                window.location.href = `watchershive://${cleanPath}`;
-            }, 800);
-        } else if (isIOS) {
-            // On iOS Safari, custom scheme launches WatchersHive directly
-            window.location.href = `watchershive://${cleanPath}`;
-        } else {
-            window.location.href = `watchershive://${cleanPath}`;
-        }
+        openNativeApp({
+            rawPath: fullPath,
+            isAndroid,
+            isIOS,
+            fallbackToStore,
+        });
     };
 
     // Auto-attempt opening the app if scanned via camera / QR code
@@ -58,7 +48,7 @@ export const OpenInAppBanner: React.FC = () => {
         if (isFromScan && !sessionStorage.getItem('watchhive-open-in-app-auto-opened')) {
             sessionStorage.setItem('watchhive-open-in-app-auto-opened', 'true');
             const timer = setTimeout(() => {
-                handleOpenApp();
+                attemptOpenApp(false);
             }, 500);
             return () => clearTimeout(timer);
         }
@@ -86,7 +76,7 @@ export const OpenInAppBanner: React.FC = () => {
                 <button
                     type="button"
                     className="open-in-app-btn"
-                    onClick={handleOpenApp}
+                    onClick={() => attemptOpenApp(true)}
                 >
                     Open App
                 </button>

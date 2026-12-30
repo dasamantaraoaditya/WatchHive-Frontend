@@ -104,6 +104,28 @@
     flex-shrink: 0;
 }
 
+.wh-top-store-link-btn {
+    background: rgba(255, 255, 255, 0.1);
+    color: #ffb700;
+    border: 1px solid rgba(255, 183, 0, 0.4);
+    font-size: 11px;
+    font-weight: 800;
+    letter-spacing: 0.02em;
+    text-transform: uppercase;
+    padding: 6px 11px;
+    border-radius: 9999px;
+    text-decoration: none;
+    transition: background-color 0.15s ease, border-color 0.15s ease;
+    white-space: nowrap;
+    align-items: center;
+    justify-content: center;
+}
+
+.wh-top-store-link-btn:hover {
+    background: rgba(255, 183, 0, 0.18);
+    border-color: #ffb700;
+}
+
 .wh-top-install-btn {
     background: #ffb700;
     color: #1a160d;
@@ -247,10 +269,140 @@
 }
 
 .wh-install-popup-body {
-    padding: 20px;
+    padding: 16px 20px;
     display: flex;
     flex-direction: column;
-    gap: 16px;
+    gap: 14px;
+    max-height: 62vh;
+    overflow-y: auto;
+}
+
+.wh-install-medium-list {
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+}
+
+.wh-install-medium-option {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    padding: 12px 14px;
+    border-radius: 16px;
+    border: 1px solid #e5e5e5;
+    background: #ffffff;
+    text-decoration: none;
+    color: #2d2926;
+    text-align: left;
+    transition: border-color 0.15s ease, background-color 0.15s ease, transform 0.12s ease;
+    cursor: pointer;
+    width: 100%;
+}
+
+.wh-install-medium-option:hover {
+    border-color: #ffb700;
+    background: #fff9f0;
+}
+
+.wh-install-medium-option:active {
+    transform: scale(0.99);
+}
+
+.wh-install-medium-option--recommended {
+    border-color: #ffb700;
+    background: #fff9f0;
+    box-shadow: 0 2px 10px rgba(255, 183, 0, 0.15);
+}
+
+.wh-install-medium-icon {
+    width: 40px;
+    height: 40px;
+    border-radius: 12px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    flex-shrink: 0;
+    color: #2d2926;
+}
+
+.wh-install-medium-icon--android {
+    background: #ffb700;
+    color: #2d2926;
+}
+
+.wh-install-medium-icon--ios {
+    background: #fff3e0;
+    color: #2d2926;
+    border: 1px solid rgba(255, 183, 0, 0.35);
+}
+
+.wh-install-medium-icon--pwa {
+    background: #fff3e0;
+    color: #2d2926;
+    border: 1px solid rgba(255, 183, 0, 0.35);
+}
+
+.wh-install-medium-meta {
+    flex: 1;
+    min-width: 0;
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+}
+
+.wh-install-medium-title-row {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    flex-wrap: wrap;
+}
+
+.wh-install-medium-title {
+    font-size: 14px;
+    font-weight: 800;
+    color: #2d2926;
+}
+
+.wh-install-medium-badge {
+    font-size: 10px;
+    font-weight: 800;
+    text-transform: uppercase;
+    letter-spacing: 0.04em;
+    padding: 2px 7px;
+    border-radius: 9999px;
+}
+
+.wh-install-medium-badge--gold {
+    background: #ffb700;
+    color: #2d2926;
+}
+
+.wh-install-medium-badge--cream {
+    background: #fff3e0;
+    color: #2d2926;
+    border: 1px solid rgba(255, 183, 0, 0.4);
+}
+
+.wh-install-medium-desc {
+    font-size: 12px;
+    color: #525252;
+    line-height: 1.35;
+}
+
+.wh-install-medium-arrow {
+    font-size: 18px !important;
+    color: #737373;
+    flex-shrink: 0;
+}
+
+.wh-install-pwa-steps {
+    display: flex;
+    flex-direction: column;
+    gap: 12px;
+    padding: 12px 14px;
+    background: #fff9f0;
+    border-radius: 14px;
+    border: 1px dashed rgba(255, 183, 0, 0.5);
 }
 
 .wh-install-step {
@@ -294,7 +446,27 @@
 }
 
 .wh-install-popup-footer {
-    padding: 12px 20px 20px 20px;
+    padding: 4px 20px 20px 20px;
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+}
+
+.wh-install-popup-open-btn {
+    width: 100%;
+    background: #fff9f0;
+    border: 1px solid rgba(255, 183, 0, 0.45);
+    color: #2d2926;
+    font-size: 13px;
+    font-weight: 700;
+    padding: 10px 16px;
+    border-radius: 12px;
+    cursor: pointer;
+    transition: background 0.15s ease;
+}
+
+.wh-install-popup-open-btn:hover {
+    background: #fff3e0;
 }
 
 .wh-install-popup-confirm-btn {

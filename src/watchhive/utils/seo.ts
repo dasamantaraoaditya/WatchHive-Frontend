@@ -4,6 +4,7 @@ export const SITE_ORIGIN = 'https://www.watchershive.com';
 export const DEFAULT_OG_IMAGE = `${SITE_ORIGIN}/og-banner.png`;
 export const IOS_APP_ID = '6824903815';
 export const IOS_STORE_URL = `https://apps.apple.com/app/watchershive/id${IOS_APP_ID}`;
+export const IOS_TESTFLIGHT_URL = 'https://testflight.apple.com/join/XDsKTjPz';
 export const ANDROID_PACKAGE = 'com.watchhive.watchhive_mobile';
 export const ANDROID_STORE_URL = `https://play.google.com/store/apps/details?id=${ANDROID_PACKAGE}`;
 
