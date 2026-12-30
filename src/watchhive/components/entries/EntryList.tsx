@@ -1,4 +1,4 @@
-import React, { useState, useEffect, useCallback } from 'react';
+import React, { useState, useEffect, useCallback, useMemo } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { entriesApi, Entry, GetEntriesParams } from '../../services/entries.service';
 import apiClient from '../../services/api.js';
@@ -18,12 +18,14 @@ import { TmdbDetails, formatDate, formatLoggedDateTime } from './types';
 import { ExpandedCard } from './ExpandedCard';
 import { useCustomAlert } from '../../contexts';
 import { shareCompletedWatch } from '../../utils/shareHelper';
+import { useSuggestors, invalidateSuggestorsCache, mergeSuggestorUsers } from '../../hooks/useSuggestors';
 
 interface EntryListProps {
     onEdit?: (entry: Entry) => void;
     onAddNew?: () => void;
     filters?: GetEntriesParams;
     readOnly?: boolean;
+    enableSuggestorFilter?: boolean;
     searchQuery?: string;
     onSearchChange?: (val: string) => void;
 }
@@ -309,10 +311,12 @@ export const EntryList: React.FC<EntryListProps> = ({
     onEdit,
     onAddNew,
     filters, 
-    readOnly, 
+    readOnly,
+    enableSuggestorFilter,
     searchQuery, 
     onSearchChange 
 }) => {
+    const showSuggestorFilter = enableSuggestorFilter ?? !readOnly;
     const navigate = useNavigate();
     const { alert, confirm } = useCustomAlert();
     const [entries, setEntries] = useState<Entry[]>([]);
@@ -322,6 +326,16 @@ export const EntryList: React.FC<EntryListProps> = ({
     const [sortBy, setSortBy] = useState<'loggedAt' | 'completedAt' | 'watchedAt' | 'createdAt' | 'rating' | 'title'>('loggedAt');
     const [sortOrder, setSortOrder] = useState<'asc' | 'desc'>('desc');
     const [typeFilter, setTypeFilter] = useState<string | null>(null);
+    const [suggestedByFilter, setSuggestedByFilter] = useState<string | null>(null);
+    const {
+        suggestorOptions: apiSuggestorOptions,
+        isLoading: isSuggestorsLoading,
+        refresh: refreshSuggestors,
+    } = useSuggestors(filters?.isWatching ? 'watching' : 'history', showSuggestorFilter);
+    const suggestorOptions = useMemo(
+        () => mergeSuggestorUsers(apiSuggestorOptions, entries.map((e) => e.suggestedByUser)),
+        [apiSuggestorOptions, entries]
+    );
     const [pagination, setPagination] = useState({
         total: 0,
         limit: 10,
@@ -337,6 +351,7 @@ export const EntryList: React.FC<EntryListProps> = ({
                 limit: 20,
                 ...filters,
                 type: (typeFilter as any) || undefined,
+                suggestedByUserId: showSuggestorFilter ? (suggestedByFilter || undefined) : undefined,
                 sortBy,
                 order: sortOrder,
                 ...params
@@ -352,7 +367,7 @@ export const EntryList: React.FC<EntryListProps> = ({
         } finally {
             setIsLoading(false);
         }
-    }, [filters, typeFilter, sortBy, sortOrder]);
+    }, [filters, typeFilter, suggestedByFilter, showSuggestorFilter, sortBy, sortOrder]);
 
     const handleLoadMore = useCallback(() => {
         if (pagination.hasMore && !isLoading) {
@@ -398,6 +413,10 @@ export const EntryList: React.FC<EntryListProps> = ({
         try {
             await entriesApi.deleteEntry(id);
             setEntries((prev) => prev.filter((e) => e.id !== id));
+            if (showSuggestorFilter) {
+                invalidateSuggestorsCache();
+                refreshSuggestors();
+            }
             if (selectedEntry?.entry.id === id) {
                 setSelectedEntry(null);
                 history.back(); // Close expanded card if it was open
@@ -435,6 +454,10 @@ export const EntryList: React.FC<EntryListProps> = ({
                     ]}
                     typeFilter={typeFilter}
                     onTypeFilterChange={setTypeFilter}
+                    suggestedByFilter={showSuggestorFilter ? suggestedByFilter : undefined}
+                    onSuggestedByFilterChange={showSuggestorFilter ? setSuggestedByFilter : undefined}
+                    suggestorOptions={showSuggestorFilter ? suggestorOptions : undefined}
+                    suggestorsLoading={showSuggestorFilter ? isSuggestorsLoading : undefined}
                     count={0}
                     countLabel="Logged Titles"
                 />
@@ -578,7 +601,7 @@ export const EntryList: React.FC<EntryListProps> = ({
     };
 
     const hasSearch = typeof filters?.search === 'string' && !!filters.search;
-    const hasFilter = hasSearch || typeFilter !== null;
+    const hasFilter = hasSearch || typeFilter !== null || (showSuggestorFilter && suggestedByFilter !== null);
 
     return (
         <div className="w-full flex animate-[fade-in_0.3s_ease-out] flex-col gap-6">
@@ -604,6 +627,10 @@ export const EntryList: React.FC<EntryListProps> = ({
                 ]}
                 typeFilter={typeFilter}
                 onTypeFilterChange={setTypeFilter}
+                suggestedByFilter={showSuggestorFilter ? suggestedByFilter : undefined}
+                onSuggestedByFilterChange={showSuggestorFilter ? setSuggestedByFilter : undefined}
+                suggestorOptions={showSuggestorFilter ? suggestorOptions : undefined}
+                suggestorsLoading={showSuggestorFilter ? isSuggestorsLoading : undefined}
                 count={pagination.total}
                 countLabel={hasFilter ? "Matching Titles" : "Logged Titles"}
                 isLoading={isLoading}
@@ -631,17 +658,20 @@ export const EntryList: React.FC<EntryListProps> = ({
                             ? `No ${typeFilter === 'MOVIE' ? 'movies' : 'TV shows'} found matching "${filters!.search}"`
                             : hasSearch
                                 ? `No results found for "${filters!.search}"`
-                                : typeFilter
-                                    ? `You haven't logged any ${typeFilter === 'MOVIE' ? 'movies' : 'TV shows'} yet.`
-                                    : "Start building your cinematic journey — log a movie or show you've watched!"}
+                                : suggestedByFilter
+                                    ? 'No entries match this suggestion filter yet.'
+                                    : typeFilter
+                                        ? `You haven't logged any ${typeFilter === 'MOVIE' ? 'movies' : 'TV shows'} yet.`
+                                        : "Start building your cinematic journey — log a movie or show you've watched!"}
                     </p>
                     {hasFilter ? (
                         <button
                             onClick={() => {
                                 if (onSearchChange) onSearchChange('');
                                 setTypeFilter(null);
+                                setSuggestedByFilter(null);
                             }}
-                            className="bg-slate-100 hover:bg-slate-200 text-[#2D2926] font-black py-2.5 px-6 rounded-xl text-xs uppercase tracking-wider transition-all"
+                            className="bg-slate-100 hover:bg-slate-200 text-[#2D2926] font-black py-2.5 px-6 rounded-xl text-xs uppercase tracking-wider transition-all cursor-pointer"
                         >
                             Clear All Filters
                         </button>

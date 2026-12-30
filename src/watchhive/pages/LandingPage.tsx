@@ -3,11 +3,11 @@ import { Link } from 'react-router-dom';
 import whLogo from '../assets/images/watchhive-logo.png';
 import { showInstallPrompt, isInstallPromptReady } from '../../serviceWorkerRegistration';
 import { LegalDisclaimerModal } from '../components/legal/LegalDisclaimerModal';
-import { IOS_STORE_URL, SITE_ORIGIN, useSeoMeta } from '../utils/seo';
+import { ANDROID_STORE_URL, IOS_TESTFLIGHT_URL, SITE_ORIGIN, useSeoMeta } from '../utils/seo';
 
 /* ── TMDb poster image base URL ── */
 const TMDB_IMG = 'https://image.tmdb.org/t/p';
-const GOOGLE_PLAY_URL = 'https://play.google.com/store/apps/details?id=com.watchhive.watchhive_mobile';
+const GOOGLE_PLAY_URL = ANDROID_STORE_URL;
 
 export const LandingPage: React.FC = () => {
     useSeoMeta({
@@ -25,8 +25,8 @@ export const LandingPage: React.FC = () => {
             applicationCategory: 'EntertainmentApplication',
             operatingSystem: 'Web, iOS, Android',
             url: SITE_ORIGIN,
-            downloadUrl: [IOS_STORE_URL, GOOGLE_PLAY_URL],
-            installUrl: [IOS_STORE_URL, GOOGLE_PLAY_URL, `${SITE_ORIGIN}/watch-hive/signup`],
+            downloadUrl: [GOOGLE_PLAY_URL, IOS_TESTFLIGHT_URL],
+            installUrl: [GOOGLE_PLAY_URL, IOS_TESTFLIGHT_URL, `${SITE_ORIGIN}/watch-hive/signup`],
             offers: { '@type': 'Offer', price: '0', priceCurrency: 'USD' },
         },
     }, []);
@@ -1087,12 +1087,17 @@ export const LandingPage: React.FC = () => {
                         {/* Narrative & Highlights */}
                         <div className="lg:col-span-7 space-y-5 sm:space-y-6">
                             <div className="flex flex-wrap items-center gap-2">
-                                <span className="bg-white/15 text-white border border-white/20 text-[10px] font-black uppercase tracking-wider px-3 py-1 rounded-md flex items-center gap-1.5 shadow-xs">
+                                <a
+                                    href={IOS_TESTFLIGHT_URL}
+                                    target="_blank"
+                                    rel="noopener noreferrer"
+                                    className="bg-white/15 hover:bg-white/25 text-white border border-white/20 text-[10px] font-black uppercase tracking-wider px-3 py-1 rounded-md flex items-center gap-1.5 shadow-xs transition-colors"
+                                >
                                     <svg className="w-3.5 h-3.5 fill-current" viewBox="0 0 24 24">
                                         <path d="M18.71 19.5c-.83 1.24-1.71 2.45-3.05 2.47-1.34.03-1.77-.79-3.29-.79-1.53 0-2 .77-3.27.82-1.31.05-2.3-1.32-3.14-2.53C4.25 17 2.94 12.45 4.7 9.39c.87-1.52 2.43-2.48 4.12-2.51 1.28-.02 2.5.87 3.29.87.78 0 2.26-1.07 3.81-.91.65.03 2.47.26 3.64 1.98-.09.06-2.17 1.28-2.15 3.81.03 3.02 2.65 4.03 2.68 4.04-.03.07-.42 1.44-1.38 2.83M15.97 6.37c.61-.75 1.04-1.8 1.01-2.87-.93.04-2.02.63-2.66 1.38-.56.65-.99 1.7-0.88 2.73.99.08 2.02-.53 2.53-1.24z"/>
                                     </svg>
-                                    <span>Apple iOS & TestFlight</span>
-                                </span>
+                                    <span>iOS TestFlight • Beta</span>
+                                </a>
                                 <a
                                     href={GOOGLE_PLAY_URL}
                                     target="_blank"
@@ -1134,17 +1139,6 @@ export const LandingPage: React.FC = () => {
                             {/* Download Buttons */}
                             <div className="pt-2 sm:pt-4 flex flex-col sm:flex-row flex-wrap items-stretch sm:items-center gap-3">
                                 <a
-                                    href={IOS_STORE_URL}
-                                    target="_blank"
-                                    rel="noopener noreferrer"
-                                    className="bg-[#ffb700] hover:bg-amber-400 text-stone-950 font-black text-xs px-6 py-4 rounded-xl transition-all flex items-center justify-center gap-2 shadow-sm text-center"
-                                >
-                                    <svg className="w-4 h-4 fill-current" viewBox="0 0 24 24" aria-hidden="true">
-                                        <path d="M18.71 19.5c-.83 1.24-1.71 2.45-3.05 2.47-1.34.03-1.77-.79-3.29-.79-1.53 0-2 .77-3.27.82-1.31.05-2.3-1.32-3.14-2.53C4.25 17 2.94 12.45 4.7 9.39c.87-1.52 2.43-2.48 4.12-2.51 1.28-.02 2.5.87 3.29.87.78 0 2.26-1.07 3.81-.91.65.03 2.47.26 3.64 1.98-.09.06-2.17 1.28-2.15 3.81.03 3.02 2.65 4.03 2.68 4.04-.03.07-.42 1.44-1.38 2.83M15.97 6.37c.61-.75 1.04-1.8 1.01-2.87-.93.04-2.02.63-2.66 1.38-.56.65-.99 1.7-0.88 2.73.99.08 2.02-.53 2.53-1.24z"/>
-                                    </svg>
-                                    <span>Download on App Store</span>
-                                </a>
-                                <a
                                     href={GOOGLE_PLAY_URL}
                                     target="_blank"
                                     rel="noopener noreferrer"
@@ -1153,15 +1147,17 @@ export const LandingPage: React.FC = () => {
                                     <span className="material-symbols-outlined text-[18px]">android</span>
                                     <span>Get it on Google Play</span>
                                 </a>
-                                <Link
-                                    to="/watch-hive/support"
+                                <a
+                                    href={IOS_TESTFLIGHT_URL}
+                                    target="_blank"
+                                    rel="noopener noreferrer"
                                     className="bg-white/10 hover:bg-white/20 text-white font-extrabold text-xs px-5 py-4 rounded-xl border border-white/20 transition-all flex items-center justify-center gap-2 text-center"
                                 >
                                     <svg className="w-4 h-4 fill-current shrink-0" viewBox="0 0 24 24" aria-hidden="true">
                                         <path d="M18.71 19.5c-.83 1.24-1.71 2.45-3.05 2.47-1.34.03-1.77-.79-3.29-.79-1.53 0-2 .77-3.27.82-1.31.05-2.3-1.32-3.14-2.53C4.25 17 2.94 12.45 4.7 9.39c.87-1.52 2.43-2.48 4.12-2.51 1.28-.02 2.5.87 3.29.87.78 0 2.26-1.07 3.81-.91.65.03 2.47.26 3.64 1.98-.09.06-2.17 1.28-2.15 3.81.03 3.02 2.65 4.03 2.68 4.04-.03.07-.42 1.44-1.38 2.83M15.97 6.37c.61-.75 1.04-1.8 1.01-2.87-.93.04-2.02.63-2.66 1.38-.56.65-.99 1.7-0.88 2.73.99.08 2.02-.53 2.53-1.24z"/>
                                     </svg>
-                                    <span>iOS Early Access (Coming Soon)</span>
-                                </Link>
+                                    <span>Join iOS Beta (TestFlight)</span>
+                                </a>
                                 <button
                                     type="button"
                                     onClick={handleInstallClick}

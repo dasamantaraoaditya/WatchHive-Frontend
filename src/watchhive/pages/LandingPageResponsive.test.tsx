@@ -61,8 +61,8 @@ describe('LandingPage & public chrome mobile responsiveness', () => {
             'https://play.google.com/store/apps/details?id=com.watchhive.watchhive_mobile'
         );
 
-        const iosLink = screen.getByRole('link', { name: /iOS Early Access/i });
-        expect(iosLink).toHaveAttribute('href', '/watch-hive/support');
+        const iosLink = screen.getByRole('link', { name: /Join iOS Beta/i });
+        expect(iosLink).toHaveAttribute('href', 'https://testflight.apple.com/join/XDsKTjPz');
     });
 
     it('hides DonationButton on mobile when hideOnMobile is true', () => {

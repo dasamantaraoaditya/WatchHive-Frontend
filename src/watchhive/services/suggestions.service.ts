@@ -57,6 +57,11 @@ export const suggestionsApi = {
         return await apiClient.get<GroupedSuggestion[]>('/suggestions/sent');
     },
 
+    getSuggestors: async (): Promise<SuggestorSummary[]> => {
+        const res = await apiClient.get<{ suggestors?: SuggestorSummary[] }>('/suggestions/suggestors');
+        return Array.isArray(res?.suggestors) ? res.suggestors : [];
+    },
+
     deleteSuggestion: async (id: string): Promise<void> => {
         await apiClient.delete(`/suggestions/${id}`);
     },
@@ -108,6 +113,24 @@ export interface SmartSuggestItem {
         profilePictureUrl: string | null;
         note?: string | null;
     } | null;
+}
+
+export interface SuggestorSummary {
+    user: {
+        id: string;
+        username: string;
+        displayName: string | null;
+        profilePictureUrl: string | null;
+    };
+    isFollowing?: boolean;
+    isFriend?: boolean;
+    counts: {
+        watching: number;
+        history: number;
+        watchlist: number;
+        suggestions: number;
+        total: number;
+    };
 }
 
 export interface SmartSuggestResponse {

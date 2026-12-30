@@ -108,7 +108,7 @@ export const yearReviewService = {
     },
 
     buildShareUrl: (data: YearReviewData): string => {
-        const origin = typeof window !== 'undefined' ? window.location.origin : 'https://watchershive.com';
+        const origin = typeof window !== 'undefined' ? window.location.origin : 'https://www.watchershive.com';
         const tokenPart = data.shareToken ? `?token=${encodeURIComponent(data.shareToken)}` : '';
         return `${origin}/watch-hive/year-review/${data.year}/${encodeURIComponent(data.user.username)}${tokenPart}`;
     },

@@ -59,8 +59,8 @@ export const PostLogSuccessModal: React.FC<PostLogSuccessModalProps> = ({
         : null;
 
     const shareUrl = tmdbId
-        ? `${typeof window !== 'undefined' ? window.location.origin : 'https://watchershive.com'}/watch-hive/details/${cleanMediaType}/${tmdbId}?source=story${user?.username ? `&ref=${encodeURIComponent(user.username)}` : ''}`
-        : (typeof window !== 'undefined' ? window.location.origin : 'https://watchershive.com');
+        ? `${typeof window !== 'undefined' ? window.location.origin : 'https://www.watchershive.com'}/watch-hive/details/${cleanMediaType}/${tmdbId}?source=story${user?.username ? `&ref=${encodeURIComponent(user.username)}` : ''}`
+        : (typeof window !== 'undefined' ? window.location.origin : 'https://www.watchershive.com');
 
     const buddiesNames = Array.isArray(watchBuddies)
         ? watchBuddies.map(b => (typeof b === 'string' ? b : (b?.displayName || b?.username || '')).trim()).filter(Boolean)

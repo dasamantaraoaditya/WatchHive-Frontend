@@ -1,6 +1,8 @@
 import React, { useState, useEffect } from 'react';
 import { showInstallPrompt, isInstallPromptReady } from '../../../serviceWorkerRegistration';
+import { ANDROID_STORE_URL, IOS_TESTFLIGHT_URL } from '../../utils/seo';
 import whLogo from '../../assets/images/watchhive-logo.png';
+import { openNativeApp } from '../../utils/appReachability';
 import './InstallPromptBanner.css';
 
 const DISMISS_KEY = 'watchhive-pwa-dismissed-at';
@@ -8,10 +10,11 @@ const DISMISS_COOLDOWN_MS = 7 * 24 * 60 * 60 * 1000; // 7 days
 
 export const InstallPromptBanner: React.FC = () => {
     const bannerRef = React.useRef<HTMLElement | null>(null);
-    const [, setIsInstallReady] = useState(false);
+    const [isInstallReady, setIsInstallReady] = useState(false);
     const [isInstalled, setIsInstalled] = useState(false);
     const [isDismissed, setIsDismissed] = useState(false);
-    const [showInstructions, setShowInstructions] = useState(false);
+    const [showMediumModal, setShowMediumModal] = useState(false);
+    const [showPwaSteps, setShowPwaSteps] = useState(false);
 
     // Platform detection
     const userAgent = typeof window !== 'undefined' ? window.navigator.userAgent : '';
@@ -26,7 +29,6 @@ export const InstallPromptBanner: React.FC = () => {
     );
 
     useEffect(() => {
-        // Check cooldown dismissal
         try {
             if (localStorage.getItem('watchhive-install-dismissed') === 'true') {
                 setIsDismissed(true);
@@ -40,7 +42,6 @@ export const InstallPromptBanner: React.FC = () => {
             }
         } catch (_) {}
 
-        // Check if browser already has beforeinstallprompt captured
         setIsInstallReady(isInstallPromptReady());
 
         const handlePromptReady = () => setIsInstallReady(true);
@@ -48,6 +49,7 @@ export const InstallPromptBanner: React.FC = () => {
         const handleAppInstalled = () => {
             setIsInstalled(true);
             setIsInstallReady(false);
+            setShowMediumModal(false);
         };
 
         window.addEventListener('watchhive:install-prompt-ready', handlePromptReady);
@@ -62,6 +64,21 @@ export const InstallPromptBanner: React.FC = () => {
             window.removeEventListener('beforeinstallprompt', handlePromptReady);
         };
     }, []);
+
+    // Close modal cleanly with Escape
+    useEffect(() => {
+        if (!showMediumModal) {
+            setShowPwaSteps(false);
+            return;
+        }
+        const handleKeyDown = (e: KeyboardEvent) => {
+            if (e.key === 'Escape') {
+                setShowMediumModal(false);
+            }
+        };
+        document.addEventListener('keydown', handleKeyDown);
+        return () => document.removeEventListener('keydown', handleKeyDown);
+    }, [showMediumModal]);
 
     // Keep --wh-install-banner-h CSS custom property synced with actual banner height
     const shouldHideBanner = isRunningAsApp || isInstalled || isDismissed;
@@ -85,7 +102,6 @@ export const InstallPromptBanner: React.FC = () => {
         };
     }, [shouldHideBanner]);
 
-    // Never render inside standalone app or if installed or dismissed
     if (shouldHideBanner) {
         return null;
     }
@@ -100,36 +116,29 @@ export const InstallPromptBanner: React.FC = () => {
 
     const handleOpenNativeApp = () => {
         const fullPath = window.location.pathname + window.location.search + window.location.hash;
-        const cleanPath = fullPath.replace(/^\/+/, '');
-
-        if (isAndroid) {
-            const intentUrl = `intent://watchershive.com/${cleanPath}#Intent;scheme=https;package=com.watchhive.watchhive_mobile;end`;
-            window.location.href = intentUrl;
-            setTimeout(() => {
-                window.location.href = `watchershive://${cleanPath}`;
-            }, 800);
-        } else {
-            window.location.href = `watchershive://${cleanPath}`;
-        }
+        openNativeApp({
+            rawPath: fullPath,
+            isAndroid,
+            isIOS,
+            fallbackToStore: true,
+        });
     };
 
-    const handleInstallClick = async () => {
-        // If native beforeinstallprompt is ready (Chrome, Edge, Android)
+    const handleTriggerPwaInstall = async () => {
         if (isInstallPromptReady()) {
             const outcome = await showInstallPrompt();
             if (outcome === 'accepted') {
                 setIsInstalled(true);
+                setShowMediumModal(false);
+                return;
             }
-            return;
         }
-
-        // On iOS Safari or browsers without beforeinstallprompt, show the instructional alert popup
-        setShowInstructions(true);
+        setShowPwaSteps(true);
     };
 
     return (
         <>
-            {/* Top Smart Install Banner — Letterboxd Style */}
+            {/* Top Smart App Banner — Lets users choose Android, iOS Beta, or Web PWA */}
             <aside
                 ref={bannerRef}
                 className="wh-top-install-banner"
@@ -154,16 +163,60 @@ export const InstallPromptBanner: React.FC = () => {
                     <div className="wh-top-install-text">
                         <span className="wh-top-install-title">WatchersHive</span>
                         <span className="wh-top-install-subtitle">
-                            {isMobile ? 'Free • Fast & Offline Ready' : 'Install web app for faster tracking'}
+                            {isAndroid
+                                ? 'Google Play • iOS Beta • Web App'
+                                : isIOS
+                                    ? 'iOS TestFlight • Android • Web App'
+                                    : 'Android • iOS TestFlight • Instant Web App'}
                         </span>
                     </div>
                 </div>
 
                 <div className="wh-top-install-actions">
+                    {isAndroid && (
+                        <a
+                            href={ANDROID_STORE_URL}
+                            target="_blank"
+                            rel="noopener noreferrer"
+                            className="wh-top-store-link-btn"
+                        >
+                            Play Store
+                        </a>
+                    )}
+                    {isIOS && (
+                        <a
+                            href={IOS_TESTFLIGHT_URL}
+                            target="_blank"
+                            rel="noopener noreferrer"
+                            className="wh-top-store-link-btn"
+                        >
+                            TestFlight
+                        </a>
+                    )}
+                    {!isMobile && (
+                        <>
+                            <a
+                                href={ANDROID_STORE_URL}
+                                target="_blank"
+                                rel="noopener noreferrer"
+                                className="wh-top-store-link-btn hidden sm:inline-flex"
+                            >
+                                Google Play
+                            </a>
+                            <a
+                                href={IOS_TESTFLIGHT_URL}
+                                target="_blank"
+                                rel="noopener noreferrer"
+                                className="wh-top-store-link-btn hidden md:inline-flex"
+                            >
+                                iOS TestFlight
+                            </a>
+                        </>
+                    )}
                     <button
                         type="button"
                         className="wh-top-install-btn"
-                        onClick={handleInstallClick}
+                        onClick={() => setShowMediumModal(true)}
                     >
                         <svg
                             className="w-3.5 h-3.5 mr-0.5 inline-block"
@@ -178,16 +231,16 @@ export const InstallPromptBanner: React.FC = () => {
                                 d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-4l-4 4m0 0l-4-4m4 4V4"
                             />
                         </svg>
-                        Install
+                        Get App
                     </button>
                 </div>
             </aside>
 
-            {/* Instruction Alert Popup (iOS Safari & Unsupported Browsers) */}
-            {showInstructions && (
+            {/* Choose Platform / Install Medium Dialog */}
+            {showMediumModal && (
                 <div
                     className="wh-install-popup-backdrop"
-                    onClick={() => setShowInstructions(false)}
+                    onClick={() => setShowMediumModal(false)}
                     role="dialog"
                     aria-modal="true"
                     aria-labelledby="wh-install-popup-title"
@@ -208,17 +261,17 @@ export const InstallPromptBanner: React.FC = () => {
                                         id="wh-install-popup-title"
                                         className="wh-install-popup-header-title"
                                     >
-                                        Install WatchersHive
+                                        Get WatchersHive
                                     </h3>
                                     <p className="wh-install-popup-header-subtitle">
-                                        Add to your Home Screen for the full app experience
+                                        Choose your preferred app experience
                                     </p>
                                 </div>
                             </div>
                             <button
                                 type="button"
                                 className="wh-install-popup-close"
-                                onClick={() => setShowInstructions(false)}
+                                onClick={() => setShowMediumModal(false)}
                                 aria-label="Close"
                             >
                                 ✕
@@ -226,101 +279,142 @@ export const InstallPromptBanner: React.FC = () => {
                         </div>
 
                         <div className="wh-install-popup-body">
-                            {isIOS ? (
-                                <>
-                                    <div className="wh-install-step">
-                                        <div className="wh-install-step-num">1</div>
-                                        <div className="wh-install-step-text">
-                                            Tap the <strong>Share</strong> button
-                                            <span className="wh-install-step-icon">
-                                                <svg
-                                                    className="w-4 h-4 inline"
-                                                    fill="none"
-                                                    stroke="currentColor"
-                                                    strokeWidth={2}
-                                                    viewBox="0 0 24 24"
-                                                >
-                                                    <path
-                                                        strokeLinecap="round"
-                                                        strokeLinejoin="round"
-                                                        d="M8.684 13.342C8.886 12.938 9 12.482 9 12c0-.482-.114-.938-.316-1.342m0 2.684a3 3 0 110-2.684m0 2.684l6.632 3.316m-6.632-6l6.632-3.316m0 0a3 3 0 105.367-2.684 3 3 0 00-5.367 2.684zm0 9.316a3 3 0 105.368 2.684 3 3 0 00-5.368-2.684z"
-                                                    />
-                                                </svg>
+                            <div className="wh-install-medium-list">
+                                {/* 1. Android — Google Play */}
+                                <a
+                                    href={ANDROID_STORE_URL}
+                                    target="_blank"
+                                    rel="noopener noreferrer"
+                                    className={`wh-install-medium-option ${isAndroid ? 'wh-install-medium-option--recommended' : ''}`}
+                                >
+                                    <div className="wh-install-medium-icon wh-install-medium-icon--android">
+                                        <span className="material-symbols-outlined">android</span>
+                                    </div>
+                                    <div className="wh-install-medium-meta">
+                                        <div className="wh-install-medium-title-row">
+                                            <span className="wh-install-medium-title">Android App</span>
+                                            <span className="wh-install-medium-badge wh-install-medium-badge--gold">
+                                                Google Play
                                             </span>
-                                            in Safari's bottom toolbar.
                                         </div>
+                                        <span className="wh-install-medium-desc">
+                                            Official Play Store app with offline queue &amp; push alerts
+                                        </span>
                                     </div>
-                                    <div className="wh-install-step">
-                                        <div className="wh-install-step-num">2</div>
-                                        <div className="wh-install-step-text">
-                                            Scroll down and select <strong>'Add to Home Screen'</strong> with the
-                                            <span className="wh-install-step-icon">⊞</span> plus icon.
+                                    <span className="material-symbols-outlined wh-install-medium-arrow">open_in_new</span>
+                                </a>
+
+                                {/* 2. iOS — TestFlight Beta */}
+                                <a
+                                    href={IOS_TESTFLIGHT_URL}
+                                    target="_blank"
+                                    rel="noopener noreferrer"
+                                    className={`wh-install-medium-option ${isIOS ? 'wh-install-medium-option--recommended' : ''}`}
+                                >
+                                    <div className="wh-install-medium-icon wh-install-medium-icon--ios">
+                                        <svg className="w-5 h-5 fill-current" viewBox="0 0 24 24" aria-hidden="true">
+                                            <path d="M18.71 19.5c-.83 1.24-1.71 2.45-3.05 2.47-1.34.03-1.77-.79-3.29-.79-1.53 0-2 .77-3.27.82-1.31.05-2.3-1.32-3.14-2.53C4.25 17 2.94 12.45 4.7 9.39c.87-1.52 2.43-2.48 4.12-2.51 1.28-.02 2.5.87 3.29.87.78 0 2.26-1.07 3.81-.91.65.03 2.47.26 3.64 1.98-.09.06-2.17 1.28-2.15 3.81.03 3.02 2.65 4.03 2.68 4.04-.03.07-.42 1.44-1.38 2.83M15.97 6.37c.61-.75 1.04-1.8 1.01-2.87-.93.04-2.02.63-2.66 1.38-.56.65-.99 1.7-0.88 2.73.99.08 2.02-.53 2.53-1.24z" />
+                                        </svg>
+                                    </div>
+                                    <div className="wh-install-medium-meta">
+                                        <div className="wh-install-medium-title-row">
+                                            <span className="wh-install-medium-title">iOS App</span>
+                                            <span className="wh-install-medium-badge wh-install-medium-badge--cream">
+                                                TestFlight Beta
+                                            </span>
                                         </div>
+                                        <span className="wh-install-medium-desc">
+                                            Join our public iPhone &amp; iPad beta invite via TestFlight
+                                        </span>
                                     </div>
-                                    <div className="wh-install-step">
-                                        <div className="wh-install-step-num">3</div>
-                                        <div className="wh-install-step-text">
-                                            Tap <strong>'Add'</strong> in the top-right corner. WatchersHive will launch in full screen with offline support!
+                                    <span className="material-symbols-outlined wh-install-medium-arrow">open_in_new</span>
+                                </a>
+
+                                {/* 3. Web App (PWA) */}
+                                <button
+                                    type="button"
+                                    onClick={handleTriggerPwaInstall}
+                                    className="wh-install-medium-option wh-install-medium-option--button"
+                                >
+                                    <div className="wh-install-medium-icon wh-install-medium-icon--pwa">
+                                        <span className="material-symbols-outlined">install_desktop</span>
+                                    </div>
+                                    <div className="wh-install-medium-meta">
+                                        <div className="wh-install-medium-title-row">
+                                            <span className="wh-install-medium-title">Instant Web App</span>
+                                            <span className="wh-install-medium-badge wh-install-medium-badge--cream">
+                                                PWA
+                                            </span>
                                         </div>
+                                        <span className="wh-install-medium-desc">
+                                            {isInstallReady
+                                                ? 'Install directly from your browser in one tap'
+                                                : 'Add to your Home Screen or desktop with no download'}
+                                        </span>
                                     </div>
-                                </>
-                            ) : (
-                                <>
-                                    <div className="wh-install-step">
-                                        <div className="wh-install-step-num">1</div>
-                                        <div className="wh-install-step-text">
-                                            Click the <strong>Install</strong> icon
-                                            <span className="wh-install-step-icon">⊕</span>
-                                            in your browser address bar.
-                                        </div>
-                                    </div>
-                                    <div className="wh-install-step">
-                                        <div className="wh-install-step-num">2</div>
-                                        <div className="wh-install-step-text">
-                                            Or open your browser menu <strong>(⋮)</strong> and click <strong>'Install WatchersHive...'</strong>
-                                        </div>
-                                    </div>
-                                    <div className="wh-install-step">
-                                        <div className="wh-install-step-num">3</div>
-                                        <div className="wh-install-step-text">
-                                            Launch the app anytime directly from your desktop or app drawer with instant offline access.
-                                        </div>
-                                    </div>
-                                </>
+                                    <span className="material-symbols-outlined wh-install-medium-arrow">
+                                        {showPwaSteps ? 'expand_less' : 'download'}
+                                    </span>
+                                </button>
+                            </div>
+
+                            {showPwaSteps && (
+                                <div className="wh-install-pwa-steps">
+                                    {isIOS ? (
+                                        <>
+                                            <div className="wh-install-step">
+                                                <div className="wh-install-step-num">1</div>
+                                                <div className="wh-install-step-text">
+                                                    Tap the <strong>Share</strong> button in Safari&apos;s bottom toolbar.
+                                                </div>
+                                            </div>
+                                            <div className="wh-install-step">
+                                                <div className="wh-install-step-num">2</div>
+                                                <div className="wh-install-step-text">
+                                                    Select <strong>&apos;Add to Home Screen&apos;</strong> and tap <strong>&apos;Add&apos;</strong>.
+                                                </div>
+                                            </div>
+                                        </>
+                                    ) : (
+                                        <>
+                                            <div className="wh-install-step">
+                                                <div className="wh-install-step-num">1</div>
+                                                <div className="wh-install-step-text">
+                                                    Open your browser menu <strong>(⋮)</strong> or click the <strong>Install (⊕)</strong> icon in the address bar.
+                                                </div>
+                                            </div>
+                                            <div className="wh-install-step">
+                                                <div className="wh-install-step-num">2</div>
+                                                <div className="wh-install-step-text">
+                                                    Choose <strong>&apos;Install WatchersHive&apos;</strong> or <strong>&apos;Add to Home screen&apos;</strong>.
+                                                </div>
+                                            </div>
+                                        </>
+                                    )}
+                                </div>
                             )}
                         </div>
 
                         <div className="wh-install-popup-footer">
-                            <button
-                                type="button"
-                                className="wh-install-popup-confirm-btn"
-                                onClick={() => setShowInstructions(false)}
-                            >
-                                Got it
-                            </button>
                             {isMobile && (
                                 <button
                                     type="button"
+                                    className="wh-install-popup-open-btn"
                                     onClick={() => {
-                                        setShowInstructions(false);
+                                        setShowMediumModal(false);
                                         handleOpenNativeApp();
                                     }}
-                                    style={{
-                                        marginTop: '10px',
-                                        width: '100%',
-                                        background: 'transparent',
-                                        border: '1px solid rgba(0,0,0,0.12)',
-                                        color: '#525252',
-                                        fontSize: '13px',
-                                        fontWeight: 600,
-                                        padding: '10px 16px',
-                                        borderRadius: '12px',
-                                        cursor: 'pointer',
-                                    }}
                                 >
-                                    Already have the mobile app? Open here
+                                    Already have the app? Open in WatchersHive
                                 </button>
                             )}
+                            <button
+                                type="button"
+                                className="wh-install-popup-confirm-btn"
+                                onClick={() => setShowMediumModal(false)}
+                            >
+                                Continue in Browser
+                            </button>
                         </div>
                     </div>
                 </div>

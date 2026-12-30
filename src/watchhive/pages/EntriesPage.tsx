@@ -16,6 +16,7 @@ import {
 } from '../components/common';
 import { SuggestionsTab } from '../components/suggestions/SuggestionsTab';
 import { PageLayout } from '../components/layout';
+import { useSuggestors, invalidateSuggestorsCache, mergeSuggestorUsers } from '../hooks/useSuggestors';
 
 export const EntriesPage: React.FC = () => {
     const { setPageTitle, setPageIcon } = useUI();
@@ -60,6 +61,16 @@ export const EntriesPage: React.FC = () => {
     const [watchingPagination, setWatchingPagination] = useState({ total: 0, limit: 20, offset: 0, hasMore: false });
     const [watchingSort, setWatchingSort] = useState('loggedAt-desc');
     const [watchingTypeFilter, setWatchingTypeFilter] = useState<string | null>(null);
+    const [watchingSuggestedBy, setWatchingSuggestedBy] = useState<string | null>(null);
+    const {
+        suggestorOptions: apiWatchingSuggestors,
+        isLoading: isWatchingSuggestorsLoading,
+        refresh: refreshWatchingSuggestors,
+    } = useSuggestors('watching', activeTab === 'watching');
+    const watchingSuggestors = useMemo(
+        () => mergeSuggestorUsers(apiWatchingSuggestors, watchingEntries.map((e) => e.suggestedByUser)),
+        [apiWatchingSuggestors, watchingEntries]
+    );
     const [searchQueries, setSearchQueries] = useState({
         history: '',
         watching: '',
@@ -114,7 +125,13 @@ export const EntriesPage: React.FC = () => {
         setIsWatchingLoading(true);
         setWatchingError(null);
         try {
-            const response = await entriesApi.getEntries({ userId: user.id, isWatching: true, limit: 20, offset });
+            const response = await entriesApi.getEntries({
+                userId: user.id,
+                isWatching: true,
+                suggestedByUserId: watchingSuggestedBy || undefined,
+                limit: 20,
+                offset,
+            });
             const filtered = response.entries.filter((e: Entry) => e.isWatching);
             setWatchingEntries(prev => offset > 0 ? [...prev, ...filtered] : filtered);
             setWatchingPagination(response.pagination);
@@ -124,7 +141,7 @@ export const EntriesPage: React.FC = () => {
         } finally {
             setIsWatchingLoading(false);
         }
-    }, [user]);
+    }, [user, watchingSuggestedBy]);
 
     useEffect(() => {
         if (user && activeTab === 'watching') {
@@ -148,6 +165,8 @@ export const EntriesPage: React.FC = () => {
     const handleSuccess = () => {
         setShowForm(false);
         setEditingEntry(undefined);
+        invalidateSuggestorsCache();
+        refreshWatchingSuggestors();
         fetchWatching(0);
         setRefreshKey((prev) => prev + 1);
     };
@@ -169,6 +188,8 @@ export const EntriesPage: React.FC = () => {
 
     const handleComplete = async () => {
         // The modal handles the actual update now. Just refresh the list.
+        invalidateSuggestorsCache();
+        refreshWatchingSuggestors();
         fetchWatching(0);
         setRefreshKey(prev => prev + 1);
     };
@@ -226,6 +247,8 @@ export const EntriesPage: React.FC = () => {
         const matchesType = !watchingTypeFilter || entry.type === watchingTypeFilter;
         return matchesSearch && matchesType;
     });
+
+    const hasWatchingFilter = Boolean(searchQueries.watching.trim() || watchingTypeFilter || watchingSuggestedBy);
 
     return (
         <PageLayout maxWidth="5xl">
@@ -296,8 +319,12 @@ export const EntriesPage: React.FC = () => {
                                 ]}
                                 typeFilter={watchingTypeFilter}
                                 onTypeFilterChange={setWatchingTypeFilter}
+                                suggestedByFilter={watchingSuggestedBy}
+                                onSuggestedByFilterChange={setWatchingSuggestedBy}
+                                suggestorOptions={watchingSuggestors}
+                                suggestorsLoading={isWatchingSuggestorsLoading}
                                 count={filteredWatchingEntries.length}
-                                countLabel={searchQueries.watching || watchingTypeFilter ? "Matching Sessions" : "Active Sessions"}
+                                countLabel={hasWatchingFilter ? "Matching Sessions" : "Active Sessions"}
                             />
                             
                             {watchingError ? (
@@ -313,18 +340,32 @@ export const EntriesPage: React.FC = () => {
                                     <div className="w-20 h-20 rounded-full bg-slate-50 flex items-center justify-center mb-6 border border-black/5 relative">
                                         <span className="absolute -inset-1.5 bg-[#ffb700]/10 rounded-full blur-lg opacity-40"></span>
                                         <span className="material-symbols-outlined text-4xl text-slate-300 relative z-10">
-                                            {searchQueries.watching ? "travel_explore" : "live_tv"}
+                                            {hasWatchingFilter ? "travel_explore" : "live_tv"}
                                         </span>
                                     </div>
                                     <h3 className="text-2xl font-black text-[#2D2926] mb-2">
-                                        {searchQueries.watching ? "No matching sessions" : "No active sessions"}
+                                        {hasWatchingFilter ? "No matching sessions" : "No active sessions"}
                                     </h3>
                                     <p className="text-slate-400 font-bold max-w-sm mx-auto leading-relaxed mb-6">
-                                        {searchQueries.watching 
-                                            ? `We couldn't find any active sessions matching "${searchQueries.watching}"` 
-                                            : "The hive is quiet. Log a movie or TV show you are currently watching to track your active sessions!"}
+                                        {searchQueries.watching
+                                            ? `We couldn't find any active sessions matching "${searchQueries.watching}"`
+                                            : hasWatchingFilter
+                                                ? "No active sessions match the selected filters."
+                                                : "The hive is quiet. Log a movie or TV show you are currently watching to track your active sessions!"}
                                     </p>
-                                    {!searchQueries.watching && (
+                                    {hasWatchingFilter ? (
+                                        <button
+                                            type="button"
+                                            onClick={() => {
+                                                setSearchQueries(prev => ({ ...prev, watching: '' }));
+                                                setWatchingTypeFilter(null);
+                                                setWatchingSuggestedBy(null);
+                                            }}
+                                            className="bg-slate-100 hover:bg-slate-200 text-[#2D2926] font-black py-2.5 px-6 rounded-xl text-xs uppercase tracking-wider transition-all cursor-pointer"
+                                        >
+                                            Clear All Filters
+                                        </button>
+                                    ) : (
                                         <button
                                             onClick={handleAddNew}
                                             className="bg-[#ffb700] hover:brightness-105 text-[#2D2926] font-black py-3.5 px-8 rounded-2xl text-[10px] uppercase tracking-[0.2em] transition-all shadow-lg shadow-[#ffb700]/20 active:scale-95 flex items-center gap-2"
